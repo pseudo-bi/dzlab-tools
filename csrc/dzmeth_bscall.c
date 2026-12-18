@@ -1,7 +1,10 @@
 /*
  * dzmeth-bscall - fast core of the dzmeth bisulfite pipeline (single-end reads).
  *
- *   dzmeth-bscall prepare --chunks N --out-prefix P READS.fastq[.gz]...
+ *   dzmeth-bscall prepare --chunks N (--out-prefix P | --select K) READS.fastq[.gz]...
+ *       --select K writes only chunk K (reads K, K+N, K+2N, ...) to standard
+ *       output or to each file descriptor given with --fd (repeatable), so
+ *       that bowtie processes can read it from pipes.
  *       Writes P.<k>.fa (k = 0..N-1): reads in FASTA form with C->T conversion,
  *       distributed round-robin (read i goes to chunk i mod N).  Read names are the
  *       first token of the FASTQ header, as in fq_all2std.pl fq2fa.
@@ -153,47 +156,81 @@ static int fastq_next(reader_t *r, fqrec_t *q) {
 /* ------------------------------------------------------------------------ */
 /* prepare                                                                    */
 
+static void write_fasta(FILE *f, const fqrec_t *q) {
+    fputc('>', f);
+    fputs(q->name, f);
+    fputc('\n', f);
+    fwrite(q->seq, 1, q->seqlen, f);
+    fputc('\n', f);
+}
+
 static int cmd_prepare(int argc, char **argv) {
-    int nchunks = 0;
+    int nchunks = 0, select = -1, fds[8], nfds = 0;
     const char *prefix = NULL;
     int i = 0;
     for (; i < argc; i++) {
         if (!strcmp(argv[i], "--chunks") && i + 1 < argc) nchunks = atoi(argv[++i]);
         else if (!strcmp(argv[i], "--out-prefix") && i + 1 < argc) prefix = argv[++i];
+        else if (!strcmp(argv[i], "--select") && i + 1 < argc) select = atoi(argv[++i]);
+        else if (!strcmp(argv[i], "--fd") && i + 1 < argc) {
+            if (nfds == 8) die("prepare: at most 8 --fd");
+            fds[nfds++] = atoi(argv[++i]);
+        }
         else if (argv[i][0] == '-' && argv[i][1] == '-') die("prepare: unknown option %s", argv[i]);
         else break;
     }
-    if (nchunks < 1 || !prefix || i >= argc) die("usage: prepare --chunks N --out-prefix P READS...");
+    if (nchunks < 1 || !prefix == (select < 0) || i >= argc || select >= nchunks)
+        die("usage: prepare --chunks N (--out-prefix P | --select K) READS...");
     FILE **out = xmalloc(sizeof(FILE *) * nchunks);
     for (int k = 0; k < nchunks; k++) {
+        if (select >= 0) {
+            out[k] = NULL;
+            continue;
+        }
         char path[4096];
         snprintf(path, sizeof path, "%s.%d.fa", prefix, k);
         out[k] = fopen(path, "w");
         if (!out[k]) die("cannot write %s: %s", path, strerror(errno));
         setvbuf(out[k], NULL, _IOFBF, 1 << 20);
     }
+    FILE *sel[8];
+    int nsel = 0;
+    if (select >= 0) {
+        if (nfds == 0) sel[nsel++] = stdout;
+        for (int k = 0; k < nfds; k++) {
+            sel[nsel] = fdopen(fds[k], "w");
+            if (!sel[nsel]) die("cannot write to fd %d: %s", fds[k], strerror(errno));
+            nsel++;
+        }
+        for (int k = 0; k < nsel; k++) setvbuf(sel[k], NULL, _IOFBF, 1 << 20);
+    } else if (nfds) {
+        die("prepare: --fd requires --select");
+    }
     reader_t r;
     reader_open(&r, argv + i, argc - i);
     fqrec_t *q = xmalloc(sizeof *q);
     uint64_t n = 0;
     while (fastq_next(&r, q)) {
+        int k = (int)(n % (uint64_t)nchunks);
+        n++;
+        if (select >= 0 && k != select) continue;
         /* convert.pl c2t: lines that start with [ACGTN] (any case) are converted */
         if (strchr("ACGTNacgtn", q->seq[0]) && q->seq[0])
             for (size_t j = 0; j < q->seqlen; j++) {
                 if (q->seq[j] == 'C') q->seq[j] = 'T';
                 else if (q->seq[j] == 'c') q->seq[j] = 't';
             }
-        FILE *f = out[n % nchunks];
-        fputc('>', f);
-        fputs(q->name, f);
-        fputc('\n', f);
-        fwrite(q->seq, 1, q->seqlen, f);
-        fputc('\n', f);
-        n++;
+        if (select >= 0)
+            for (int j = 0; j < nsel; j++) write_fasta(sel[j], q);
+        else
+            write_fasta(out[k], q);
     }
     for (int k = 0; k < nchunks; k++)
-        if (fclose(out[k])) die("write error: %s", strerror(errno));
-    printf("reads\t%" PRIu64 "\n", n);
+        if (out[k] && fclose(out[k])) die("write error: %s", strerror(errno));
+    for (int k = 0; k < nsel; k++)
+        if (fclose(sel[k])) die("write error: %s", strerror(errno));
+    if (select < 0) printf("reads\t%" PRIu64 "\n", n);
+    else fprintf(stderr, "reads\t%" PRIu64 "\n", n);
     return 0;
 }
 
@@ -332,7 +369,8 @@ static void collect_hits(chunk_t *c, const char *name, hits_t *hs, int max_hits)
     memset(hs->rank, 0, sizeof hs->rank);
     size_t nl = strlen(name);
     while (c->have && !strncmp(c->line, name, nl) && c->line[nl] == '\t') {
-        /* name strand ref offset seq qual alternatives mismatches */
+        /* name strand ref offset seq qual alternatives mismatches, or with
+         * bowtie --suppress 5,6,7: name strand ref offset mismatches */
         char *f[8] = {0};
         int nf = 0;
         char *p = c->line;
@@ -341,7 +379,8 @@ static void collect_hits(chunk_t *c, const char *name, hits_t *hs, int max_hits)
             if (*p == '\t') { *p = 0; f[nf++] = p + 1; }
             p++;
         }
-        if (nf < 7) die("%s:%ld: malformed bowtie line", c->path, c->lineno);
+        if (nf < 4 || nf == 6) die("%s:%ld: malformed bowtie line", c->path, c->lineno);
+        const char *mmf = nf >= 7 ? f[7] : f[4];       /* NULL if absent */
         if (strcmp(f[1], "+")) die("%s:%ld: unexpected strand '%s' (bowtie must run with --norc)", c->path, c->lineno, f[1]);
         if (hs->nraw == MAXHITS) die("%s: more than %d hits for read %s", c->path, MAXHITS, name);
         hit_t *h = &hs->h[hs->nraw++];
@@ -349,9 +388,9 @@ static void collect_hits(chunk_t *c, const char *name, hits_t *hs, int max_hits)
         strcpy(h->ref, f[2]);
         h->coord = strtoll(f[3], NULL, 10);
         int mm = 0;
-        if (nf == 8 && f[7][0]) {
+        if (mmf && mmf[0]) {
             mm = 1;
-            for (const char *q = f[7]; *q; q++) mm += *q == ',';
+            for (const char *q = mmf; *q; q++) mm += *q == ',';
         }
         h->mm = mm;
         if (mm < 4) hs->rank[mm]++;

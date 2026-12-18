@@ -12,9 +12,12 @@ Same analytical method as bs-seq.pl in single-end mode:
 Differences in execution, not in method: the reads are split round-robin into
 chunks aligned by independent single-threaded bowtie processes (bowtie's output
 per read does not depend on the other reads, so the merged result is identical
-to one process; verified against the historical outputs), and steps 2-3 run in
-the compiled helper dzmeth-bscall without intermediate files beyond the bowtie
-output.  legacy=True reproduces the two historical errors (see dzmeth-bscall).
+to one process; verified against the historical outputs).  Converted reads are
+never written to disk: one `dzmeth-bscall prepare --select k` process per chunk
+streams them through pipes to the two bowtie processes of that chunk, which
+write only the columns used later (--suppress 5,6,7).  Steps 2-3 run in the
+compiled helper dzmeth-bscall.  legacy=True reproduces the two historical
+errors (see dzmeth-bscall).
 """
 import os
 import re
@@ -32,7 +35,7 @@ def bowtie_args(index, mismatches, trim5, trim3, max_hits):
     args = [index, "-f", "-B", "1", "-v", str(mismatches), "-5", str(trim5), "-3", str(trim3), "--best"]
     if max_hits:
         args += ["--strata", "-k", str(max_hits), "-m", str(max_hits)]
-    return args + ["--norc", "--mm"]
+    return args + ["--norc", "--mm", "--suppress", "5,6,7"]
 
 
 _BT_PATTERNS = {
@@ -61,7 +64,7 @@ def call_methylation(reads, reference, index, out_dir, *, read_size, left_splice
     Returns dict with paths and timings.
     """
     threads = threads or os.cpu_count() or 1
-    chunks = chunks or 2 * threads
+    chunks = chunks or threads
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     tmp = Path(temp_dir) if temp_dir else out_dir / "tmp"
@@ -69,37 +72,60 @@ def call_methylation(reads, reference, index, out_dir, *, read_size, left_splice
     bscall = tools.bscall()
     bowtie_cmd = shlex.split(bowtie or tools.bowtie())
     timings = {}
-
-    t0 = time.time()
-    subprocess.run([bscall, "prepare", "--chunks", str(chunks), "--out-prefix", str(tmp / "reads"),
-                    *map(str, reads)], check=True, stdout=subprocess.DEVNULL)
-    timings["prepare_s"] = time.time() - t0
-    log(f"prepared {chunks} read chunks ({timings['prepare_s']:.1f} s)")
-
     trims = {
         "left": (left_splice[0] - 1, read_size - left_splice[1]),
         "right": (right_splice[0] - 1, read_size - right_splice[1]),
     }
 
-    def job(side, k):
-        t5, t3 = trims[side]
-        cmd = bowtie_cmd + bowtie_args(index, mismatches, t5, t3, max_hits) + \
-            [str(tmp / f"reads.{k}.fa"), str(tmp / f"{side}.{k}.out")]
-        res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-        if res.returncode != 0:
-            raise RuntimeError(f"bowtie failed ({' '.join(cmd)}):\n{res.stderr[-2000:]}")
-        return side, _parse_bowtie_log(res.stderr)
+    def job(k):
+        """prepare --select k | (bowtie left, bowtie right), both via pipes."""
+        fds = {side: os.pipe() for side in ("left", "right")}
+        procs, errs = {}, {}
+        try:
+            for side in ("left", "right"):
+                t5, t3 = trims[side]
+                errs[side] = open(tmp / f"{side}.{k}.log", "w+")
+                cmd = bowtie_cmd + bowtie_args(index, mismatches, t5, t3, max_hits) + \
+                    ["-", str(tmp / f"{side}.{k}.out")]
+                procs[side] = subprocess.Popen(cmd, stdin=fds[side][0], stdout=subprocess.DEVNULL,
+                                               stderr=errs[side])
+                os.close(fds[side][0])
+            w = [fds["left"][1], fds["right"][1]]
+            prep = subprocess.Popen([bscall, "prepare", "--chunks", str(chunks), "--select", str(k),
+                                     "--fd", str(w[0]), "--fd", str(w[1]), *map(str, reads)],
+                                    pass_fds=w, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+            for fd in w:
+                os.close(fd)
+            prep_err = prep.communicate()[1]
+            stats = {}
+            for side in ("left", "right"):
+                rc = procs[side].wait()
+                errs[side].seek(0)
+                text = errs[side].read()
+                if rc != 0:
+                    raise RuntimeError(f"bowtie ({side}, chunk {k}) failed:\n{text[-2000:]}")
+                stats[side] = _parse_bowtie_log(text)
+            if prep.returncode != 0:
+                raise RuntimeError(f"reading the reads failed:\n{prep_err[-2000:]}")
+            return stats
+        finally:
+            for p in procs.values():
+                if p.poll() is None:
+                    p.kill()
+            for f in errs.values():
+                f.close()
 
     t0 = time.time()
     bt = {"left": {}, "right": {}}
-    with ThreadPoolExecutor(max_workers=threads) as pool:
-        futures = [pool.submit(job, side, k) for side in ("right", "left") for k in range(chunks)]
-        for f in futures:
-            side, stats = f.result()
-            for key, v in stats.items():
-                bt[side][key] = bt[side].get(key, 0) + v
+    # all chunks run at once: the slower right-fragment searches and the
+    # faster left ones share the cores (more processes than cores is intended)
+    with ThreadPoolExecutor(max_workers=chunks) as pool:
+        for stats in pool.map(job, range(chunks)):
+            for side in ("left", "right"):
+                for key, v in stats[side].items():
+                    bt[side][key] = bt[side].get(key, 0) + v
     timings["bowtie_s"] = time.time() - t0
-    log(f"bowtie: {chunks} chunks x 2 fragments on {threads} workers ({timings['bowtie_s']:.1f} s)")
+    log(f"reads streamed to bowtie: {chunks} chunks x 2 fragments ({timings['bowtie_s']:.1f} s)")
 
     t0 = time.time()
     sites = out_dir / "sites.tsv"

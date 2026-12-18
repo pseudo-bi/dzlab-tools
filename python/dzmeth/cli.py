@@ -273,7 +273,7 @@ def _add_align_args(p):
     p.add_argument("--legacy", action="store_true",
                    help="reproduce historical outputs including the corrected errors (see docs)")
     p.add_argument("--threads", type=int, default=os.cpu_count())
-    p.add_argument("--chunks", type=int, help="number of read chunks (default 2 x threads)")
+    p.add_argument("--chunks", type=int, help="number of read chunks aligned at the same time (default: --threads); each runs two bowtie processes")
     p.add_argument("--bowtie", help="bowtie command line (default $DZMETH_BOWTIE or bowtie on PATH)")
     p.add_argument("--bowtie-build", help="bowtie-build command line")
     p.add_argument("--temp-dir", help="directory for temporary files (default <out-dir>/tmp)")
