@@ -12,7 +12,8 @@ my $correl = $ARGV[2];
 my $tissue = $ARGV[3];
 my $batch  = 'batch-' . $ARGV[4];
 
-my (%ecounts1, %ecounts2) = ();
+my %ecounts1 = map { $_ => 0 } qw(ALL NM U0 U1 U2 RT);
+my %ecounts2 = map { $_ => 0 } qw(ALL NM U0 U1 U2 RT);
 
 open my $EL1, '<', $eland1 or croak "Can't open $eland1";
 open my $EL2, '<', $eland2 or croak "Can't open $eland2";
@@ -50,7 +51,7 @@ close $EL2 or croak "Can't close $eland2";
 $ecounts1{UT} = $ecounts1{U0} + $ecounts1{U1} + $ecounts1{U2};
 $ecounts2{UT} = $ecounts2{U0} + $ecounts2{U1} + $ecounts2{U2};
 
-my %ccounts = ();
+my %ccounts = map { $_ => 0 } qw(ALL NM UT RT RR UU);
 
 if ($correl) {
     open my $CORR, '<', $correl or croak "Can't open $correl";
@@ -126,7 +127,7 @@ print "=========================================================================
 print "No. total reads:\t$ecounts2{ALL}\n";
 print "No. non-matched reads:\t$ecounts2{NM}\n";
 print "No. 0-mm matched reads:\t$ecounts2{U0}\n";
-print "No. 2-mm matched reads:\t$ecounts2{U1}\n";
+print "No. 1-mm matched reads:\t$ecounts2{U1}\n";
 print "No. 2-mm matched reads:\t$ecounts2{U2}\n";
 print "No. matched reads:\t$ecounts2{UT}\n";
 print "No. repeat reads:\t$ecounts2{RT}\n";

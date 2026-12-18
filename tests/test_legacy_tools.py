@@ -170,3 +170,26 @@ def test_average_ends_empty_bin(upstream_tree, working_tree, tmp_path):
     # the empty bin is reported, not fatal
     assert rows[2][:9] == ["-100", "NA", "NA", "NA", "NA", "0", "NA", "NA", "NA"]
     assert "uninitialized" not in pa.stderr
+
+
+# --------------------------------------------------------------------------
+# collect_align_stats.pl
+# --------------------------------------------------------------------------
+
+def test_collect_align_stats_labels(upstream_tree, working_tree, tmp_path):
+    import shutil
+    from conftest import SYNTH_LEGACY
+    names = ["reads.fastq_1-45.eland3.post", "reads.fastq_46-76.eland3.post", "synthetic.gff"]
+    for n in names:   # the script writes <gff>-all-alignment.table next to its input
+        shutil.copy(need(SYNTH_LEGACY / n), tmp_path / n)
+    args = ["collect_align_stats.pl", *names, "Arabidopsis", "1"]
+    up = run_legacy(upstream_tree, args, cwd=tmp_path).stdout.splitlines()
+    pa = run_legacy(working_tree, args, cwd=tmp_path).stdout.splitlines()
+    assert up.count("No. 2-mm matched reads:\t") == 3          # historical: 1-mm line mislabelled
+    labels = [l.split("\t")[0] for l in pa]
+    assert labels.count("No. 1-mm matched reads:") == 2
+    assert labels.count("No. 2-mm matched reads:") == 2
+    # counts are unchanged; undefined counters are now printed as 0
+    for u, p in zip(up, pa):
+        uv, pv = u.split("\t")[1:], p.split("\t")[1:]
+        assert [x or "0" for x in uv] == pv
