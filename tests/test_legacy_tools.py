@@ -63,3 +63,23 @@ def test_window_gff_pilot_outputs_unchanged(upstream_tree, working_tree, tmp_pat
     # identical except for the corrected final 1-bp window (see next test)
     assert new[:len(hist)] == hist
     assert len(new) - len(hist) in (0, 1)
+
+
+def test_window_gff_locus_with_several_ranges_uses_all_ranges(upstream_tree, working_tree, tmp_path):
+    """A locus made of several ranges (e.g. two exons with the same ID).
+
+    Upstream kept the narrowed binary-search bounds of the first range when
+    searching the second one and silently missed its data.
+    """
+    data = write(tmp_path / "sites.gff", [site("chr1", p, 1, 0) for p in (10, 20, 30, 40, 50, 60, 70)])
+    loci = write(tmp_path / "loci.gff", [
+        ("chr1", "t", "exon", 5, 15, ".", "+", ".", "ID=X"),
+        ("chr1", "t", "exon", 55, 75, ".", "+", ".", "ID=X"),
+    ])
+    args = [data, "--gff", loci]
+    up, _ = window(upstream_tree, tmp_path, args, "up")
+    pa, err = window(working_tree, tmp_path, args, "pa")
+    (u,), (p,) = read_window_gff(up), read_window_gff(pa)
+    assert u[4]["c"] == "1"                          # historical: second exon missed
+    assert (p[1], p[2], p[4]["c"], p[4]["n"]) == (5, 75, "3", "3")   # 10, 60, 70
+    assert "uninitialized" not in err

@@ -703,11 +703,13 @@ sub binary_range_search {
     my $targets = $options{targets} || croak 'Need a targets parameter';
     my $queries = $options{queries} || croak 'Need a queries parameter';
 
-    my ( $low, $high ) = ( 0, $#{$queries} );     #what does this do?
     my @iterators = ();
 
 TARGET:
     for my $range (@$targets) {
+
+        # every target range is searched over the complete sorted query list
+        my ( $low, $high ) = ( 0, $#{$queries} );
 
     RANGE_CHECK:
         while ( $low <= $high ) {
