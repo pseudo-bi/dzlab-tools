@@ -234,7 +234,7 @@ while (<$GFF>) { ### Indexing...
 
     # loops through each character in current sequences
     READ:
-    for ( my $i = $record{'start'}; $i < $record{'end'}; $i++ ) {
+    for ( my $i = $record{'start'}; $i <= $record{'end'}; $i++ ) { # end is inclusive
 
 	# sets $j to 0 for forward strand coordinates
 	my $j = $i - $record{'start'};
