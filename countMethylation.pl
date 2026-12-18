@@ -366,6 +366,8 @@ close($GFF);
 # form.  Maybe use a GFF pragma statement?
 
 # open for counting frequencies
+# the per-site output must be completely written before it is re-read
+close STDOUT or croak "Can't close $output: $!" if $output ne '-';
 my @freq = count_freq($output, $di_nucleotide_count);
 
 open my $FREQ_OUT, '>', "$output.freq" or die "Can't write to file: $output.freq";
