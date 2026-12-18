@@ -114,7 +114,9 @@ and reproduces them with `--legacy` (`run`, `call`, `windows` and `ends`):
    rounded to `%g` as in the legacy GFF text.
 
 The patched Perl tools in this repository implement the corrected behaviour.
-dzmeth's corrected mode matches them exactly.
+dzmeth's corrected mode matches them exactly. On the full root data, its 15 window
+files are byte-identical to the patched `bs-seq.pl` run. Its single-c files are
+identical except for the `n=` field.
 
 ## Fixes to the original Perl tools
 
@@ -130,7 +132,8 @@ Each fix is a separate commit with a regression test (`tests/test_legacy_*.py`).
 | e6dfb67 | ends_analysis.pl | pattern match on undef at EOF | no |
 | 69485e1 | ends_analysis.pl | last locus of every sequence dropped (sentinel 0) | yes |
 | 225f64d | average_ends_new.pl | dies with division by zero on an empty bin | yes (NA row instead of death) |
-| d397a63 | collect_align_stats.pl | second "0-mm" line mislabelled (is 1-mm); empty counts printed as blanks | labels only |
+| d397a63 | collect_align_stats.pl | right-end 1-mm count labelled "2-mm"; empty counts printed as blanks | labels only |
+| 3a5fee5 | collect_align_stats.pl | reads with 10 hits at 2 mm (`0:0:10:0`) counted as unique 2-mm reads, inflating UT (+9,456 / +33,559 on the full root data) | yes (UT columns only) |
 | 62bc924 | correlatePairedEnds.pl | R/U single-end reads: right fragment put on the wrong strand | yes |
 
 Behaviour documented but deliberately left unchanged:
@@ -145,6 +148,34 @@ Behaviour documented but deliberately left unchanged:
 * `n=` in `.merged` files counts duplicate records created by
   `countMethylation.pl`'s buffer flushes. It is not a property of the data, and
   dzmeth writes `n=1`.
+
+## Benchmarks
+
+Full wild-type root data set (41,681,540 single-end 76-nt reads, TAIR8), on
+16 cores / 32 threads and 192 GB RAM, with bowtie 1.3.1 from
+`environments/legacy_v1.sif`. Each run was the only job on the machine and wrote
+to a new directory. Measurements come from `/usr/bin/time -v`. Peak storage is
+the largest size of the output directory, sampled every 2 s, and includes
+temporary files.
+
+| run | wall | CPU time | CPU use | peak RSS | peak storage | final output |
+|---|---|---|---|---|---|---|
+| `bs-seq.pl` (upstream; figure from the task spec) | 128.5 min | – | – | – | ~45 GiB | – |
+| `bs-seq.pl` (patched Perl) | 130.8 min | 7,815 s | 99 % | 4.3 GiB | 45.5 GB | 45.5 GB |
+| `dzmeth index` (one-off) | 2.4 min | 146 s | 101 % | 1.4 GiB | 0.50 GB | 0.50 GB |
+| `dzmeth run` corrected, cached index | **4.3 min** | 5,807 s | 2,234 % | 7.4 GiB | **1.24 GB** | 0.24 GB |
+| `dzmeth run` corrected, two raw `.fastq.gz` | 4.9 min | 6,555 s | 2,227 % | 7.5 GiB | 0.99 GB | 0.24 GB |
+| `dzmeth run --legacy`, cached index | 5.0 min | 5,847 s | 1,935 % | 8.2 GiB | 1.21 GB | 0.24 GB |
+
+* With a cached index, a run takes about 30 times less wall time and 37 times less
+  disk than the Perl pipeline. Building the index adds 2.4 min once per reference.
+  It is byte-identical to the index built by `bs-seq.pl`.
+* Alignment (bowtie) takes about 70 % of the wall time. The `dzmeth run` steps
+  take: alignment 184 s, calling 24 s, windows 14 s, gene-end profiles and loci 35 s. In legacy
+  mode, gene-end profiles take 79 s.
+* Peak storage is the compressed bowtie output (0.68 GB) plus the final output.
+  `--legacy-gff` adds about 2.5 GB of uncompressed legacy-format GFF.
+* Repeated runs give byte-identical outputs. Every output file was compared.
 
 ## dzlab-tidy
 
