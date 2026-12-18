@@ -724,17 +724,18 @@ TARGET:
 
             my $brs_iterator = sub {
 
-                if (    $queries->[ $up + 1 ]{end} >= $range->[0]
+                if (    $up < $#{$queries}
+                    and $queries->[ $up + 1 ]{end} >= $range->[0]
                     and $queries->[ $up + 1 ]{start} <= $range->[1]
                     and !exists $seen{ $up + 1 } )
                 {
                     $seen{ $up + 1 } = undef;
                     return $queries->[ ++$up ];
                 }
-                elsif ( $queries->[ $down - 1 ]{end} >= $range->[0]
+                elsif ( $down > 0
+                    and $queries->[ $down - 1 ]{end} >= $range->[0]
                     and $queries->[ $down - 1 ]{start} <= $range->[1]
-                    and !exists $seen{ $down - 1 }
-                    and $down > 0 )
+                    and !exists $seen{ $down - 1 } )
                 {
                     $seen{ $down - 1 } = undef;
                     return $queries->[ --$down ];
@@ -768,6 +769,7 @@ TARGET:
 }
 
 sub gff_read {
+    return unless defined $_[0];    # end of file
     return [] if $_[0] =~ m/^
                             \s*
                             \#+
