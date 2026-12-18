@@ -15,7 +15,7 @@ per read does not depend on the other reads, so the merged result is identical
 to one process; verified against the historical outputs).  Converted reads are
 never written to disk: one `dzmeth-bscall prepare --select k` process per chunk
 streams them through pipes to the two bowtie processes of that chunk, which
-write only the columns used later (--suppress 5,6,7).  Steps 2-3 run in the
+write only the columns used later (--suppress 5,6,7), gzip-compressed.  Steps 2-3 run in the
 compiled helper dzmeth-bscall.  legacy=True reproduces the two historical
 errors (see dzmeth-bscall).
 """
@@ -71,6 +71,7 @@ def call_methylation(reads, reference, index, out_dir, *, read_size, left_splice
     tmp.mkdir(parents=True, exist_ok=True)
     bscall = tools.bscall()
     bowtie_cmd = shlex.split(bowtie or tools.bowtie())
+    compressor = [shutil.which("pigz"), "-1", "-p", "1", "-c"] if shutil.which("pigz") else ["gzip", "-1", "-c"]
     timings = {}
     trims = {
         "left": (left_splice[0] - 1, read_size - left_splice[1]),
@@ -85,11 +86,14 @@ def call_methylation(reads, reference, index, out_dir, *, read_size, left_splice
             for side in ("left", "right"):
                 t5, t3 = trims[side]
                 errs[side] = open(tmp / f"{side}.{k}.log", "w+")
-                cmd = bowtie_cmd + bowtie_args(index, mismatches, t5, t3, max_hits) + \
-                    ["-", str(tmp / f"{side}.{k}.out")]
-                procs[side] = subprocess.Popen(cmd, stdin=fds[side][0], stdout=subprocess.DEVNULL,
+                cmd = bowtie_cmd + bowtie_args(index, mismatches, t5, t3, max_hits) + ["-"]
+                procs[side] = subprocess.Popen(cmd, stdin=fds[side][0], stdout=subprocess.PIPE,
                                                stderr=errs[side])
                 os.close(fds[side][0])
+                # the output is gzip-compressed on the fly (dzmeth-bscall reads it through zlib)
+                with open(tmp / f"{side}.{k}.out", "wb") as fh:
+                    procs[side + "_gz"] = subprocess.Popen(compressor, stdin=procs[side].stdout, stdout=fh)
+                procs[side].stdout.close()
             w = [fds["left"][1], fds["right"][1]]
             prep = subprocess.Popen([bscall, "prepare", "--chunks", str(chunks), "--select", str(k),
                                      "--fd", str(w[0]), "--fd", str(w[1]), *map(str, reads)],
@@ -99,6 +103,8 @@ def call_methylation(reads, reference, index, out_dir, *, read_size, left_splice
             prep_err = prep.communicate()[1]
             stats = {}
             for side in ("left", "right"):
+                if procs[side + "_gz"].wait() != 0:
+                    raise RuntimeError(f"compressing bowtie output ({side}, chunk {k}) failed")
                 rc = procs[side].wait()
                 errs[side].seek(0)
                 text = errs[side].read()
