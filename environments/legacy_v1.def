@@ -1,0 +1,14 @@
+Bootstrap: docker
+From: debian:bookworm
+
+%post
+    apt-get update
+    apt-get install -y --no-install-recommends \
+        perl \
+        bowtie \
+        libstatistics-descriptive-perl
+    apt-get clean
+    rm -rf /var/lib/apt/lists/*
+
+%environment
+    export LC_ALL=C
