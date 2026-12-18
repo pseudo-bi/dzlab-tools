@@ -193,3 +193,50 @@ def test_collect_align_stats_labels(upstream_tree, working_tree, tmp_path):
     for u, p in zip(up, pa):
         uv, pv = u.split("\t")[1:], p.split("\t")[1:]
         assert [x or "0" for x in uv] == pv
+
+
+# --------------------------------------------------------------------------
+# correlatePairedEnds.pl, single-end mode
+# --------------------------------------------------------------------------
+import random as _random
+
+_COMP = str.maketrans("ACGTN", "TGCAN")
+
+
+def _revcomp(s):
+    return s.translate(_COMP)[::-1]
+
+
+@pytest.mark.parametrize("prefix,strand", [("RC_", "-"), ("", "+")])
+def test_correlate_single_end_left_repeat_right_unique(upstream_tree, working_tree, tmp_path, prefix, strand):
+    """R/U pairs: left fragment has 2 hits, right fragment 1 hit, 45 bp apart.
+
+    Upstream applied paired-end logic and put the right fragment on the opposite
+    strand with a reference window from the wrong strand.
+    """
+    rng = _random.Random(7)
+    seq = "".join(rng.choice("ACGT") for _ in range(300))
+    (tmp_path / "ref.fa").write_text(">chr1\n" + seq + "\n")
+    padded = "NN" + seq + "NN"
+    target_seq = {"+": padded, "-": _revcomp(padded)}
+    left_seq, right_seq = "A" * 45, "C" * 31
+    (tmp_path / "l.post").write_text(
+        f"r1/1\t{left_seq}\t2:0:0:0\t{prefix}chr1:21F0,{prefix}chr1:151F0\n")
+    (tmp_path / "r.post").write_text(f"r1/1\t{right_seq}\t1:0:0:0\t{prefix}chr1:66F0\n")
+    args = ["correlatePairedEnds.pl", "-l", "l.post", "-r", "r.post", "-ref", "ref.fa", "-o", "out.gff",
+            "-t", "0", "-d", "0", "-s", "76", "-2", "0", "-1", "1", "-m", "10", "-a", "0"]
+    rows = {}
+    for name, tree in (("up", upstream_tree), ("pa", working_tree)):
+        run_legacy(tree, args, cwd=tmp_path)
+        rows[name] = [l.split("\t") for l in (tmp_path / "out.gff").read_text().splitlines()]
+    left, right = rows["pa"]
+    assert left[1] == right[1] == "R/U" and left[5] == right[5] == "1"
+    assert (left[3], left[4], left[6]) == ("21", "65", strand)
+    assert left[8] == "target=" + target_seq[strand][20:20 + 49]
+    assert (right[3], right[4], right[6]) == ("66", "96", strand)
+    assert right[8] == "target=" + target_seq[strand][65:65 + 35]
+    # historical: right fragment on the other strand, reference from the other strand
+    other = "+" if strand == "-" else "-"
+    assert rows["up"][0] == left
+    assert rows["up"][1][6] == other
+    assert rows["up"][1][8] == "target=" + target_seq[other][65:65 + 35]

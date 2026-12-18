@@ -844,11 +844,11 @@ while (my $leftend = <$LEFT>) {
                 $r_start     = $right{'coord0'};
                 $r_end       = $right{'coord0'} + $rreadsize - 1;
                 $r_score     = 1;
-                $r_strand    = q{+};
+                $r_strand    = $single_ends ? q{-} : q{+};    # single ends: same strand as left
                 $r_frame     = $right{mm0};
                 $r_attribute = 'target='
                 . substr(
-                    $reference{"$tmp-seq"},
+                    $reference{ $single_ends ? "$tmp-rc" : "$tmp-seq" },
                     $right{'coord0'} - 1,
                     $rreadsize + 4
                 );
@@ -874,11 +874,11 @@ while (my $leftend = <$LEFT>) {
                 $r_start   = $right{'coord0'};
                 $r_end     = $right{'coord0'} + $rreadsize - 1;
                 $r_score   = 1;
-                $r_strand  = q{-};
+                $r_strand  = $single_ends ? q{+} : q{-};    # single ends: same strand as left
                 $r_frame   = $right{mm0};
                 $r_attribute = 'target='
                 . substr(
-                    $reference{"$tmp-rc"},
+                    $reference{ $single_ends ? "$tmp-seq" : "$tmp-rc" },
                     $right{'coord0'} - 1,
                     $rreadsize + 4
                 );
