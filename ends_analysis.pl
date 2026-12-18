@@ -318,7 +318,8 @@ sub offset_gff_annotation {
         }
 
         # this ensures that we don't miss the last gene
-        push @memory, [ 0, 0, q{+}, q{} ];
+        # no downstream neighbour: the sentinel must not restrict the last locus
+        push @memory, [ 9**9**9, 9**9**9, q{+}, q{} ];
         check_neighbourhood( $offset_gff_annotation, $flag_parser,
             $parameters, $seqid, @memory );
 

@@ -96,3 +96,55 @@ def test_window_gff_keeps_final_one_bp_window(upstream_tree, working_tree, tmp_p
     assert [(r[1], r[2]) for r in p] == [(1, 50), (51, 100), (101, 101)]
     assert p[:2] == u
     assert p[2][4] == {"c": "2", "n": "1", "t": "0"} and p[2][3] == "1"
+
+
+# --------------------------------------------------------------------------
+# ends_analysis.pl
+# --------------------------------------------------------------------------
+# Three genes on one chromosome; flag 6, 5' ends, 100 bp bins, 500 bp distance
+# (10 bins), stop distance 200.  Expected bins derived by hand:
+#   g1 (+, 1000-2000): region [500,1500], bin = int((pos - 500) / 100)
+#   g2 (-, 5000-6000): region [5500,6500], bin = 9 - int((pos - 5500) / 100)
+#   g3 (+, 9000-10000, last gene): region [8500,9500]
+ENDS_GENES = [
+    ("chr1", "t", "gene", 1000, 2000, ".", "+", ".", "ID=g1;Note=x"),
+    ("chr1", "t", "gene", 5000, 6000, ".", "-", ".", "ID=g2;Note=x"),
+    ("chr1", "t", "gene", 9000, 10000, ".", "+", ".", "ID=g3;Note=x"),
+]
+ENDS_SITES = [  # (pos, c, t) -> score c/(c+t)
+    (950, 1, 3), (960, 1, 1), (1150, 3, 1),     # g1: TSS-50, TSS-40 -> bin 4; TSS+150 -> bin 6
+    (6050, 1, 1), (5850, 1, 0),                 # g2: TSS-50 -> bin 4; TSS+150 -> bin 6
+    (8950, 0, 1), (9150, 1, 1),                 # g3: bin 4, bin 6
+    (3000, 1, 1),                               # outside every region
+]
+
+
+def ends(tree, tmp, data, genes, name):
+    out = tmp / f"{name}.ends"
+    res = run_legacy(tree, ["ends_analysis.pl", "-g", genes, "-b", "100", "-d", "500", "-s", "6",
+                            "-k", "200", "-5", "-x", "ID", "-o", out, data], cwd=tmp)
+    rows = {l.split("\t")[0]: l.split("\t")[1:] for l in out.read_text().splitlines()}
+    return rows, res.stderr
+
+
+def expected_row(*bins):
+    row = ["na"] * 10
+    for b, v in bins:
+        row[b] = f"{v:g}"
+    return row
+
+
+def test_ends_analysis_bins_and_last_gene(upstream_tree, working_tree, tmp_path):
+    genes = write(tmp_path / "genes.gff", ENDS_GENES)
+    data = write(tmp_path / "sites.gff", [site("chr1", p, c, t) for p, c, t in ENDS_SITES])
+    up, up_err = ends(upstream_tree, tmp_path, data, genes, "up")
+    pa, pa_err = ends(working_tree, tmp_path, data, genes, "pa")
+    g1 = expected_row((4, (0.25 + 0.5) / 2), (6, 0.75))
+    g2 = expected_row((4, 0.5), (6, 1.0))
+    g3 = expected_row((4, 0.0), (6, 0.5))
+    # historical behaviour: the last gene of each chromosome is always dropped
+    assert up == {"g1": g1, "g2": g2}
+    assert "uninitialized" in up_err
+    # corrected
+    assert pa == {"g1": g1, "g2": g2, "g3": g3}
+    assert "uninitialized" not in pa_err
