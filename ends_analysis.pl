@@ -223,6 +223,7 @@ sub make_gff_iterator {
 }
 
 sub gff_read {
+    return unless defined $_[0];    # end of file
     return [] if $_[0] =~ m/^
                             \s*
                             \#+
