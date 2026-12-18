@@ -83,3 +83,16 @@ def test_window_gff_locus_with_several_ranges_uses_all_ranges(upstream_tree, wor
     assert u[4]["c"] == "1"                          # historical: second exon missed
     assert (p[1], p[2], p[4]["c"], p[4]["n"]) == (5, 75, "3", "3")   # 10, 60, 70
     assert "uninitialized" not in err
+
+
+def test_window_gff_keeps_final_one_bp_window(upstream_tree, working_tree, tmp_path):
+    """When the last record lies at step*k + 1 the final 1-bp window was dropped."""
+    data = write(tmp_path / "sites.gff", [site("chr1", 3, 1, 1), site("chr1", 101, 2, 0)])
+    args = [data, "--width", "50", "--step", "50", "--no-skip"]
+    up, _ = window(upstream_tree, tmp_path, args, "up")
+    pa, _ = window(working_tree, tmp_path, args, "pa")
+    u, p = read_window_gff(up), read_window_gff(pa)
+    assert [(r[1], r[2]) for r in u] == [(1, 50), (51, 100)]           # site 101 lost
+    assert [(r[1], r[2]) for r in p] == [(1, 50), (51, 100), (101, 101)]
+    assert p[:2] == u
+    assert p[2][4] == {"c": "2", "n": "1", "t": "0"} and p[2][3] == "1"

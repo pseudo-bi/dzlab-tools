@@ -277,7 +277,7 @@ sub make_window_iterator {
         if ( $i <= $upper - $width + 1 ) {
             return [ [ $i, $i + $width - 1 ] ];
         }
-        elsif ( $i < $upper ) {
+        elsif ( $i <= $upper ) {    # last, partial window (may be 1 bp)
             return [ [ $i, $upper ] ];
         }
         else {
