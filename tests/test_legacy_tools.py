@@ -148,3 +148,25 @@ def test_ends_analysis_bins_and_last_gene(upstream_tree, working_tree, tmp_path)
     # corrected
     assert pa == {"g1": g1, "g2": g2, "g3": g3}
     assert "uninitialized" not in pa_err
+
+
+# --------------------------------------------------------------------------
+# average_ends_new.pl
+# --------------------------------------------------------------------------
+
+def test_average_ends_empty_bin(upstream_tree, working_tree, tmp_path):
+    data = write(tmp_path / "x.ends", [("a", 0.5, "na", 0.25, "na"), ("b", 0.25, "na", 0.75, 1)])
+    args = ["average_ends_new.pl", "-s", "4", "-w", "100", data]
+    up = run_legacy(upstream_tree, args, cwd=tmp_path, check=False)
+    assert up.returncode != 0 and "division by zero" in up.stderr   # historical failure
+    pa = run_legacy(working_tree, args, cwd=tmp_path)
+    rows = [l.split("\t") for l in pa.stdout.splitlines()]
+    assert rows[0][:6] == ["bin", "mean", "std", "var", "ste", "numscores"]
+    # non-empty bins keep the original statistics and formatting
+    assert rows[1][:6] == ["-200", "0.375000", "0.176777", "0.031250", "0.125000", "2"]
+    assert rows[1][6:9] == ["0.250000", "0.500000", "0.500000"]     # sorted[int(n/4)], ...
+    assert rows[3][:6] == ["0", "0.500000", "0.353553", "0.125000", "0.250000", "2"]
+    assert rows[4][:6] == ["100", "1.000000", "0.000000", "0.000000", "0.000000", "1"]
+    # the empty bin is reported, not fatal
+    assert rows[2][:9] == ["-100", "NA", "NA", "NA", "NA", "0", "NA", "NA", "NA"]
+    assert "uninitialized" not in pa.stderr

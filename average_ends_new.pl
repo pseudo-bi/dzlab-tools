@@ -54,6 +54,11 @@ print join ("\t", qw/bin mean std var ste numscores 25% 50% 75%/), "\n";
 
 for my $k (0 .. $scores - 1){
     my $stat = $stats[$k];
+    if ($stat->count == 0) {    # no observations in this bin: statistics undefined
+        print join ("\t", $k * $bin_width - int ($scores/2) * $bin_width,
+                    ('NA') x 4, 0, ('NA') x 3, q{}), "\n";
+        next;
+    }
     printf("%d\t" . ("%f\t" x 4) . "%d\t" . ("%f\t" x 3) . "\n",
         $k * $bin_width - int ($scores/2) * $bin_width,
         $stat->mean(),
