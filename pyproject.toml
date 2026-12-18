@@ -1,0 +1,34 @@
+[project]
+name = "dzlab-modern"
+version = "0.1.0"
+description = "High-performance successor tools for DZLab Tools bisulfite-sequencing analysis, plus dzlab-tidy"
+readme = "docs/modern/README.md"
+requires-python = ">=3.10"
+license = { text = "GPL-3.0-or-later" }
+dependencies = [
+    "numpy>=1.24",
+]
+
+[project.scripts]
+dzmeth = "dzmeth.cli:main"
+dzlab-tidy = "dzlab_tidy.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+]
+
+[build-system]
+requires = ["hatchling>=1.18"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["python/dzmeth", "python/dzlab_tidy"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "legacy: runs original Perl tools inside the legacy Apptainer image",
+    "realdata: uses the local Zemach2013 validation datasets",
+    "slow: takes more than about a minute",
+]

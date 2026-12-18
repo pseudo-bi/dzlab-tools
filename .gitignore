@@ -1,1 +1,8 @@
 tmp/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+/build/
+/csrc/*.o
+/python/dzmeth/bin/
