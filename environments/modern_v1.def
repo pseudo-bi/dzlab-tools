@@ -1,0 +1,36 @@
+Bootstrap: docker
+From: debian:bookworm
+
+# dzmeth runtime: bowtie 1 (same Debian package as legacy_v1), pigz, the
+# compiled core and the Python package with locked dependencies (uv.lock).
+# Build from the repository root:
+#   apptainer build modern_v1.sif environments/modern_v1.def
+
+%files
+    pyproject.toml /opt/dzmeth/pyproject.toml
+    uv.lock /opt/dzmeth/uv.lock
+    .python-version /opt/dzmeth/.python-version
+    python /opt/dzmeth/python
+    csrc /opt/dzmeth/csrc
+    docs/modern/README.md /opt/dzmeth/docs/modern/README.md
+
+%post
+    apt-get update
+    apt-get install -y --no-install-recommends \
+        bowtie pigz gcc make libc6-dev zlib1g-dev ca-certificates curl
+    curl -LsSf https://astral.sh/uv/install.sh | env UV_INSTALL_DIR=/usr/local/bin sh
+    cd /opt/dzmeth
+    make -C csrc
+    export UV_PYTHON_INSTALL_DIR=/opt/uv-python
+    uv sync --frozen --no-dev --no-editable
+    apt-get purge -y gcc make libc6-dev zlib1g-dev curl
+    apt-get autoremove -y
+    apt-get clean
+    rm -rf /var/lib/apt/lists/* /root/.cache
+
+%environment
+    export LC_ALL=C
+    export PATH=/opt/dzmeth/.venv/bin:/opt/dzmeth/build:$PATH
+
+%runscript
+    exec dzmeth "$@"
