@@ -195,6 +195,48 @@ def test_collect_align_stats_labels(upstream_tree, working_tree, tmp_path):
         assert [x or "0" for x in uv] == pv
 
 
+def test_collect_align_stats_ten_hit_reads_not_unique(upstream_tree, working_tree, tmp_path):
+    """A read with 10 hits at 2 mismatches ('0:0:10:0') is a repeat, not a 2-mm unique read.
+
+    Upstream's unanchored /^[09]:[09]:1/ also matched '0:0:10:0', inflating the
+    2-mm and total matched counts (by 9,456 left and 33,559 right reads on the
+    full wild-type root data).
+    """
+    hits10 = ",".join(f"chr1:{100 * i}F2" for i in range(1, 11))
+    codes = [("1:0:0:0", "chr1:5F0"), ("0:1:0:0", "chr1:6F1"), ("0:0:1:0", "chr1:7F2"),
+             ("0:0:10:0", hits10), ("0:10:0:0", hits10), ("10:0:0:0", hits10), ("NM", "")]
+    rows = [(f"r{i}/1", "ACGT", code, tgt) for i, (code, tgt) in enumerate(codes)]
+    write(tmp_path / "l.eland3", rows)
+    write(tmp_path / "r.eland3", rows)
+    write(tmp_path / "c.gff", [("chr1", "U/U", "x", 1, 2, 1, "+", ".", ".")])
+    args = ["collect_align_stats.pl", "l.eland3", "r.eland3", "c.gff", "Arabidopsis", "1"]
+
+    def blocks(out):   # left fragment, right fragment, then the correlation summary
+        res, cur = [], None
+        for l in out:
+            if l.startswith("No. total reads:"):
+                cur = {}
+                res.append(cur)
+            if cur is not None and l.startswith("No. "):
+                k, v = l.split("\t")
+                cur[k] = v
+        return res
+
+    up = blocks(run_legacy(upstream_tree, args, cwd=tmp_path).stdout.splitlines())
+    pa = blocks(run_legacy(working_tree, args, cwd=tmp_path).stdout.splitlines())
+    assert len(up) == len(pa) == 3
+    assert {k: v or "0" for k, v in up[2].items()} == pa[2]   # empty->0: earlier fix
+    for u, p in zip(up[:2], pa[:2]):
+        assert u["No. 2-mm matched reads:"] == "2"      # historical: '0:0:10:0' counted
+        assert u["No. matched reads:"] == "4"
+        assert p["No. 0-mm matched reads:"] == "1"
+        assert p["No. 1-mm matched reads:"] == "1"
+        assert p["No. 2-mm matched reads:"] == "1"
+        assert p["No. matched reads:"] == "3"
+        assert p["No. repeat reads:"] == u["No. repeat reads:"] == "3"
+        assert p["No. non-matched reads:"] == u["No. non-matched reads:"] == "1"
+
+
 # --------------------------------------------------------------------------
 # correlatePairedEnds.pl, single-end mode
 # --------------------------------------------------------------------------

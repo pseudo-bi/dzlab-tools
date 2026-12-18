@@ -36,11 +36,11 @@ while (1) {
 
     ++$ecounts1{U0} if $efields1[2] =~ m/^1:[09]:[09]/;
     ++$ecounts1{U1} if $efields1[2] =~ m/^[09]:1:[09]/;
-    ++$ecounts1{U2} if $efields1[2] =~ m/^[09]:[09]:1/;
+    ++$ecounts1{U2} if $efields1[2] =~ m/^[09]:[09]:1(?!\d)/;
 
     ++$ecounts2{U0} if $efields2[2] =~ m/^1:[09]:[09]/;
     ++$ecounts2{U1} if $efields2[2] =~ m/^[09]:1:[09]/;
-    ++$ecounts2{U2} if $efields2[2] =~ m/^[09]:[09]:1/;
+    ++$ecounts2{U2} if $efields2[2] =~ m/^[09]:[09]:1(?!\d)/;
 
     ++$ecounts1{RT} if $efields1[2] !~ m/NM/ and $efields1[3] =~ m/,/;
     ++$ecounts2{RT} if $efields2[2] !~ m/NM/ and $efields2[3] =~ m/,/;
