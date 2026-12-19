@@ -14,5 +14,6 @@ __pycache__/
 *.fq.gz
 *.eland3
 *.eland3.post
+!/examples/tutorial/reads.fastq.gz
 /data/
 /results/

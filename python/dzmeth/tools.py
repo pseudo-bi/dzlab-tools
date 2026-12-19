@@ -32,7 +32,7 @@ def _cmd(env, name):
     found = shutil.which(name)
     if found:
         return found
-    raise FileNotFoundError(f"{name} not found: put it on PATH or set {env} (see docs/modern/README.md)")
+    raise FileNotFoundError(f"{name} not found: put it on PATH or set {env} (see the Installation section of README.md)")
 
 
 def bowtie():

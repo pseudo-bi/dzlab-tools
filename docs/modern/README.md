@@ -1,4 +1,8 @@
-# dzmeth and dzlab-tidy
+# dzmeth and dzlab-tidy: technical reference
+
+> **Looking for installation and usage?** The user guide is the [main README](../../README.md); a
+> step-by-step tutorial is in [`docs/tutorial.md`](../tutorial.md). This page is the technical
+> reference: implementation, legacy and corrected modes, fixes to the Perl tools, benchmarks and tests.
 
 This repository contains the original DZLab Tools Perl scripts, with minimal
 fixes, plus two new tools:
@@ -85,6 +89,13 @@ Outputs of `run`:
 | `call_summary.tsv`, `bowtie_summary.tsv` | alignment, pairing and call counts |
 | `run.json` | parameters, versions and stage timings |
 | `legacy_gff/` | (with `--legacy-gff`) the GFF files `bs-seq.pl` writes |
+
+## Output and temporary-file safety
+
+`dzmeth` refuses to replace existing result files unless `--overwrite` is given. Temporary files are written to a private
+`dzmeth-tmp-*` directory inside `--temp-dir` (default: the output directory), and only that directory is removed. An existing
+index is reused only if the SHA-256 of its reference (recorded in `<prefix>.dzmeth.json`) matches, and reads whose length differs
+from `--read-size` are rejected. These checks do not change any computed value. See the [main README](../../README.md).
 
 ## Method
 

@@ -12,6 +12,7 @@ From: debian:bookworm
     .python-version /opt/dzmeth/.python-version
     python /opt/dzmeth/python
     csrc /opt/dzmeth/csrc
+    README.md /opt/dzmeth/README.md
     docs/modern/README.md /opt/dzmeth/docs/modern/README.md
 
 %post

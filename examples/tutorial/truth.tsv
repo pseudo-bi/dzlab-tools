@@ -1,0 +1,7 @@
+context	region	simulated_mean_methylation
+CG	gene body (more than 250 bp from the TSS)	0.70
+CG	around the TSS (upstream 1,200 bp and first 250 bp)	0.08
+CHG	upstream 1,200 bp of a gene	0.20
+CHG	gene body	0.07
+CHH	upstream 1,200 bp of a gene	0.10
+CHH	gene body	0.02

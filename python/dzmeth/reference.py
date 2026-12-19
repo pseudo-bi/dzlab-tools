@@ -6,6 +6,8 @@ conversion reproduces the original scripts exactly, including their line-based
 rule (a line is converted only if it starts with one of ACGTN, any case), so the
 resulting bowtie index is the one the original pipeline used.
 """
+import hashlib
+import json
 import os
 import shlex
 import subprocess
@@ -50,8 +52,29 @@ def c2t(data: bytes) -> bytes:
     return b"".join(out)
 
 
+def file_sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for block in iter(lambda: fh.read(1 << 24), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
+def index_source(prefix):
+    """sha256 of the reference an index was built from (None for indexes without a record)."""
+    try:
+        with open(prefix + ".dzmeth.json") as fh:
+            return json.load(fh).get("reference_sha256")
+    except (OSError, ValueError):
+        return None
+
+
 def build_index(reference, out_dir, bowtie_build="bowtie-build", log=None):
-    """Write <out_dir>/<basename>.c2t and its bowtie index; return the index prefix."""
+    """Write <out_dir>/<basename>.c2t and its bowtie index; return the index prefix.
+
+    The sha256 of the reference is recorded in <prefix>.dzmeth.json so that a later
+    run can refuse to reuse an index built from a different file of the same name.
+    """
     os.makedirs(out_dir, exist_ok=True)
     name = os.path.basename(reference)
     prefix = os.path.join(out_dir, f"{name}.c2t")
@@ -63,6 +86,8 @@ def build_index(reference, out_dir, bowtie_build="bowtie-build", log=None):
     os.replace(tmp, prefix)
     cmd = shlex.split(bowtie_build) + [prefix, prefix]
     subprocess.run(cmd, check=True, stdout=log or subprocess.DEVNULL, stderr=subprocess.STDOUT)
+    with open(prefix + ".dzmeth.json", "w") as fh:
+        json.dump({"reference": os.path.abspath(reference), "reference_sha256": file_sha256(reference)}, fh)
     return prefix
 
 

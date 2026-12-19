@@ -2,7 +2,7 @@
 name = "dzlab-modern"
 version = "0.1.0"
 description = "High-performance successor tools for DZLab Tools bisulfite-sequencing analysis, plus dzlab-tidy"
-readme = "docs/modern/README.md"
+readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "GPL-3.0-or-later" }
 dependencies = [
