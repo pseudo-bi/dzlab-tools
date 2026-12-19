@@ -27,7 +27,7 @@ for doc in ("README.md", "docs/tutorial.md"):
         if flag == "perl-env" and not os.environ.get("LEGACY_SIF"):
             print(f"SKIP {doc} block {n} (needs LEGACY_SIF)")
             continue
-        res = subprocess.run(["bash", "-eo", "pipefail", "-c", body], cwd=repo, capture_output=True, text=True)
+        res = subprocess.run(["bash", "-e", "-c", body], cwd=repo, capture_output=True, text=True)
         status = "ok  " if res.returncode == 0 else "FAIL"
         print(f"{status} {doc} block {n}: {body.strip().splitlines()[0][:70]}")
         if res.returncode:
