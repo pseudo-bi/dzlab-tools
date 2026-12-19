@@ -1,0 +1,9 @@
+CG: union 5,373,585; exact 4,849,968 (90.2557%); random-free sites 4,835,169, exact there 98.5363%
+   pub_below_det 37,107 (dC -46,324 dT -35,737); pub_above_det_only 64,069 (dC 62,062 dT 34,598); rnd sites differing 422,441 (dC -15,116 dT -1,899)
+   totals C pub/model 15,044,267/15,043,645  T 37,677,394/37,680,432
+CHG: union 5,861,795; exact 5,320,776 (90.7704%); random-free sites 5,308,332, exact there 98.6065%
+   pub_below_det 38,630 (dC -39,011 dT -48,017); pub_above_det_only 66,935 (dC 32,242 dT 68,783); rnd sites differing 435,454 (dC 7,506 dT -23,480)
+   totals C pub/model 4,394,654/4,393,917  T 45,164,543/45,167,257
+CHH: union 27,918,084; exact 25,309,608 (90.6567%); random-free sites 25,199,838, exact there 98.2602%
+   pub_below_det 147,144 (dC -84,967 dT -235,154); pub_above_det_only 400,525 (dC 65,287 dT 518,518); rnd sites differing 2,060,807 (dC 19,794 dT -296,913)
+   totals C pub/model 5,251,860/5,251,746  T 182,993,460/183,007,009

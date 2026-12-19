@@ -1,0 +1,17 @@
+id	kind	inputs	parameters	result	verdict
+A00	alignment	legacy reads (SRR names), TAIR8 chr1-5, bowtie 1.3.1	-k 10 -m 10 --best --strata, chunked	eland3/.post byte-identical to the historical run	runner validated
+A01	alignment	legacy reads, TAIR8 + chrC + chrM	-k 10 -m 10 --best --strata	input to E02/E06	used
+A02	alignment	legacy reads, TAIR8 + chrC + chrM	max_hits 0 (bowtie -k 1 --best)	input to E03	rejected (E03 worse)
+A03	alignment	original Illumina names, TAIR8CM	max_hits 0	not run downstream: A02/E03 already reject max_hits 0	n/a
+A04	alignment	legacy reads, TAIR8CM, bowtie 0.12.7 binary	-k 10 -m 10 --best --strata	left/right .post byte-identical to A01 (bowtie 1.3.1)	bowtie version irrelevant (0.12.7 vs 1.3.1)
+IDX0127	index	TAIR8_chr_CM.fa.c2t, bowtie-build 0.12.7	default	all six .ebwt files byte-identical to the 1.3.1-built index	index version irrelevant
+A05	alignment	original Illumina names (GA2_0016_FC:..., GA4_0044_FC:...), TAIR8CM	-k 10 -m 10 --best --strata	same hit sets for all 41,681,540 reads; hit order differs for 3,968,441	names change only hit order
+A06	alignment	original names, TAIR8CM	--strata -k 1 -m 10 (bs-seq.pl 9760546 form, 2010-11-04..2010-12-07)	bowtie's own pick agrees with 679/1428 observed published random choices (0.475); legacy names 710/1428 (0.497); bowtie 0.12.7 identical	rejected (chance level)
+S1	seed search	1428 published random-assignment choices inferred at exclusive windows (legacy order), 32-bit srand, drand48	all 2^32 seeds, per-run streams	best seed: 298/708 and 314/720 mismatches (~42%, chance)	no seed reproduces published
+S2	seed search	cleaned observations (R/R add-back, joint exclusivity): 5001 + 6020 choices	not searched further; agreement with E02 choices 0.470/0.472	chance	-
+S3	seed search	original-name order; single stream 936->937 and 937->936	all 2^32 seeds	best ~42% mismatches	no seed
+S4	seed self-test	E02's own choices	all 2^32 seeds	seed 1 found uniquely, 0 mismatches	method validated
+R1	R/R tie order	24 observed tied R/R reads	first-in-hit-list rule, legacy vs original-name order	8/24 and 12/24 agree; chance 11.3	original hit order not reproduced
+R2	R/R reimplementation	A01 left/right .post	correlatePairedEnds single-end R/R rule	1,620,893/1,620,893 placements identical to E02 GFF; 1,556,983 (96%) are ties	tie-dependence quantified
+N1	noise floor	E02 (seed 1) vs E06 (seed 2), both assembled with truncation	-	seed1 vs seed2 exact: CG 0.9064 CHG 0.9112 CHH 0.9105; published vs seed1: 0.9026/0.9078/0.9067	published is at the random-placement noise floor
+F1	format	published single-c GFFs regenerated from their own c,t	float32 c/(c+t), 7 decimals, ties away from zero, no leading zero, CRLF	byte-identical, all three contexts	format fully determined
