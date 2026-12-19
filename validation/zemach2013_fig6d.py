@@ -4,8 +4,8 @@
 
 Figure definition (paper): genes with average CG methylation between 20% and 60%
 aligned at the 5' or 3' end; average methylation of the cytosines in each
-100-bp interval.  DZLab implementation of that definition (as in the existing
-reconstruction): gene CG level = sum(C)/sum(C+T) over the gene (window_gff.pl
+100-bp interval.  DZLab implementation of that definition:
+gene CG level = sum(C)/sum(C+T) over the gene (window_gff.pl
 --gff), selection 0.2 <= level <= 0.6, gene-end profiles with ends_analysis.pl
 (-b 100 -d 5000 -s 6 -k 1500, neighbours from the complete annotation, genes
 selected afterwards), per-bin averages with average_ends_new.pl.

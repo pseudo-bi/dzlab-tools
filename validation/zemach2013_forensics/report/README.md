@@ -1,13 +1,14 @@
-Copy of the forensic report and its small summary tables. The full results stay outside the repository, in
-`$DZLAB_PROJECT/results/comparison/Zemach2013_published_forensics_v1/`. Paths in `REPORT.md` are relative to
-that directory. In `experiments.tsv`, `$DZLAB_PROJECT` replaces the local project path.
+Technical note on the reconstruction of the published wild-type root data (GSM1014124), with its summary tables.
+The full intermediate results (about 170 GB) are not part of the repository.
 
-| file | origin in the results directory |
+| file | content |
 |---|---|
-| REPORT.md | REPORT.md |
-| experiments.tsv, experiments_supplementary.tsv | same names |
-| seed_noise_floor.tsv | assembled/seed_noise_floor.tsv |
-| E02_trunc_summary.txt, E02_trunc_decomposition.tsv | assembled/E02_trunc/ |
-| genomic_strata.tsv, genomic_te_families.tsv | genomic/ |
-| profiles_fig6d_summary.tsv | profiles_fig6d/summary.tsv |
-| best_reconstruction_MD5SUMS | best_reconstruction/MD5SUMS (checksums of the reconstructed GFFs, not committed) |
+| TECHNICAL_NOTE.md | the note |
+| experiments.tsv, experiments_supplementary.tsv | all runs and analyses |
+| seed_noise_floor.tsv | agreement between runs that differ only in the random seed |
+| E02_trunc_summary.txt, E02_trunc_decomposition.tsv | site classification of the best reconstruction |
+| genomic_strata.tsv, genomic_te_families.tsv | agreement by region, annotation, strand, GC content and TE family |
+| profiles_fig6d_summary.tsv | gene-end profile comparison |
+| best_reconstruction_MD5SUMS | checksums of the reconstructed single-cytosine files (not committed) |
+
+In `experiments.tsv`, `$DZLAB_PROJECT` stands for the project directory used when the experiments were run.

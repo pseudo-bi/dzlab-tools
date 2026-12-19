@@ -1,16 +1,19 @@
-# Zemach et al. 2013 (GSM1014124) forensic reconstruction
+# Scripts for the reconstruction of the published wild-type root data (GSM1014124)
 
-Publication-specific scripts. They are not part of the `dzmeth` package and do not change it.
-They run the upstream Perl pipeline (`git archive upstream-8ea06f1`) inside
-`environments/legacy_v1.sif` and compare the result site by site with the published single-c files.
-Results are written outside the repository, under
-`$DZLAB_PROJECT/results/comparison/Zemach2013_published_forensics_v1/`. `DZLAB_PROJECT`
-defaults to the directory that contains the repository. The findings are in [`report/REPORT.md`](report/REPORT.md),
-a copy of that directory's `REPORT.md` with its small summary tables. The figures and
-100-kb bin table are not committed; `genomic.py` regenerates them.
+These scripts belong to the technical note [`report/TECHNICAL_NOTE.md`](report/TECHNICAL_NOTE.md). They are specific to
+Zemach et al. (2013), are not part of the `dzmeth` package and do not change it. They run the upstream Perl
+pipeline (extracted with `git archive upstream-8ea06f1`) inside `environments/legacy_v1.sif` and compare the
+result site by site with the published single-cytosine files.
 
-Python scripts need pandas and numpy (`genomic.py` also needs matplotlib). The `dzmeth` environment is
-enough for all but `genomic.py`. A separate uv venv works for that one.
+The scripts expect the project layout used for the analysis: the variable `DZLAB_PROJECT`
+(default: the directory that contains the repository) must have `data/` with the reads, the TAIR8 reference and the
+published files, and `results/`. Results are written to
+`$DZLAB_PROJECT/results/comparison/Zemach2013_published_forensics_v1/`. The summary tables are copied to
+[`report/`](report/); the full results, the figures and the 100-kb bin table are not part of the repository
+(`genomic.py` regenerates the figures and the table). The public accessions are in the technical note.
+
+Python scripts need pandas and numpy (`genomic.py` also needs matplotlib). The `dzmeth` environment is sufficient for all
+but `genomic.py`; a separate virtual environment works for that one.
 
 | script | purpose |
 |---|---|
