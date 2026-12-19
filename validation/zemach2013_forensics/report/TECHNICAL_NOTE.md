@@ -9,8 +9,8 @@ this directory holds the summary tables cited below. The full intermediate resul
 The single-cytosine counts published in GEO sample GSM1014124 (wild-type roots, three context files)
 could be reproduced to within 0.02 % of the total counts, and for 90 % of individual sites, with the
 original DZLab pipeline (`bs-seq.pl`: bowtie, `correlatePairedEnds.pl`, `countMethylation.pl`)
-under three conditions that an earlier reconstruction (`bs-seq.pl -rnd 0 -mh 10`, TAIR8 chromosomes
-1–5) did not use. Exact agreement of every site was not reached and, for the reason given in
+under three conditions that differ from the documented usage example of `bs-seq.pl` (`-rnd 0 -mh 10`,
+TAIR8 chromosomes 1–5; experiment E00 below). Exact agreement of every site was not reached and, for the reason given in
 section 6, probably cannot be reached from the available information.
 
 | code | observation or inference | main evidence |
@@ -64,9 +64,9 @@ sites of the union of both site sets with identical C and T counts.
 | E05 | + chrC, chrM; original read names | `-k 10 -m 10` | 10 | on | 1 | 0.903 | 1.000 | 1.000 | 0.997 | 0.984 |
 | E06 | + chrC, chrM | `-k 10 -m 10` | 10 | on | 2 | 0.903 | 1.000 | 1.000 | 0.997 | 0.984 |
 
-E00 was the configuration of the earlier reconstruction. `dzmeth run --legacy` on the same input gives
+E00 follows the usage example of `bs-seq.pl`. `dzmeth run --legacy` on the same input gives
 the same numbers of sites and the same total C and T counts in all three contexts. Experiment E02 with the
-M3 truncation applied (section 3.2) is called the *best reconstruction* below.
+M3 truncation applied (section 3.4) is called the *best reconstruction* below.
 
 ## 3. Observations
 
@@ -75,8 +75,7 @@ M3 truncation applied (section 3.2) is called the *best reconstruction* below.
 From the repository history of `bs-seq.pl` (versions of 2010-10 to 2011-03):
 
 * The defaults are `max_hits = 0` and `random_assign = 1` in every version of that period.
-* The usage example of commit c802dae (2011-03-23) is the first to give `-rnd 0 -mh 10`. The earlier
-  reconstruction followed it.
+* The usage example of commit c802dae (2011-03-23) is the first to give `-rnd 0 -mh 10`. E00 follows it.
 * From 2010-11-04 (9760546) bowtie is called with `--best --strata -k 1`, and with `-m MAX_HITS` added when
   `max_hits` is nonzero. From 2010-12-07 (d57c77f) it is called with `--best --strata -k MH -m MH`
   when `max_hits` is nonzero, and with `--best` only otherwise.
