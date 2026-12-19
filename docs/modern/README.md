@@ -1,4 +1,8 @@
-# dzmeth and dzlab-tidy
+# dzmeth and dzlab-tidy: technical reference
+
+> **Looking for installation and usage?** The user guide is the [main README](../../README.md); a
+> step-by-step tutorial is in [`docs/tutorial.md`](../tutorial.md). This page is the technical
+> reference: implementation, legacy and corrected modes, fixes to the Perl tools, benchmarks and tests.
 
 This repository contains the original DZLab Tools Perl scripts, with minimal
 fixes, plus two new tools:
