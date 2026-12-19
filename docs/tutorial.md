@@ -101,8 +101,8 @@ awk -F'\t' 'NR>1 {printf "%s\t%s\tn=%s\tmethylation=%.2f\n", $2, $5, $6, $7/($7+
     results/tutorial/loci/loci_CG.tsv
 ```
 
-The CG methylation of the genes is between about 0.4 and 0.7, as it should be for genes whose body is 70 %
-methylated but which also contain a hypomethylated 5' end of at least 250 bp (shorter genes have lower values).
+Most genes have CG methylation of 0.55–0.66: their body is 70 % methylated, but the first 250 bp are
+not. The 450-bp `gene05` is lower (0.33) because most of it lies in that hypomethylated part.
 
 ## Part 5. Metagene profiles at the TSS and TTS
 
