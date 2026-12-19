@@ -189,7 +189,7 @@ indicates that the published files were written by another program. That program
 
 ## 5. Gene-end profiles
 
-`zemach2013_fig6d.py` computes average CG, CHG and CHH profiles at the 5' and 3' ends of genes (100-bp bins,
+`fig6d.py` computes average CG, CHG and CHH profiles at the 5' and 3' ends of genes (100-bp bins,
 5 kb, stop flag 6, stop distance 1,500; 5,766–5,906 genes) with `ends_analysis.pl` and
 `average_ends_new.pl` (the historical implementation, including its omission of the last gene of each sequence)
 from the published files, from E00 (legacy reconstruction) and from the best reconstruction. The mean level is the mean of the bin averages; the deviation is the largest absolute
