@@ -21,7 +21,7 @@ tools and benchmarks are in the [technical reference](docs/modern/README.md).
 |---|---|
 | supported | single-end, directional (Illumina-style) bisulfite reads of one fixed length, plain or gzipped FASTQ |
 | not supported | paired-end reads, non-directional or PBAT libraries, reads of mixed lengths, other aligners than bowtie 1, base-quality filtering |
-| species | any genome (you provide the FASTA and, for gene-level analyses, a GFF) |
+| species | any genome that bowtie 1 can index (you provide the FASTA and, for gene-level analyses, a GFF); validated on *Arabidopsis thaliana* and the synthetic tutorial genome only |
 | platform | Linux |
 
 Contents: [Installation](#installation) ·
@@ -259,8 +259,9 @@ still act as neighbours. Give `--context`; without it the cytosines of all three
   (`*.single-c-CG.gff.merged`), one context per file (give `--context` if its third column is not
   `CG`, `CHG` or `CHH`). The attribute column must contain `c=<n>; ... t=<n>`.
 
-Example: a table with these columns from any other pipeline. A Bismark `CX_report`
-(`chrom pos strand count_methylated count_unmethylated context trinucleotide`) is converted with
+Tables with these columns from other pipelines can be used. For example, a Bismark `CX_report`
+(`chrom pos strand count_methylated count_unmethylated context trinucleotide`; check the column
+order of your Bismark version) is converted with
 
 ```text
 { printf 'chrom\tpos\tstrand\tcontext\tc\tt\n'
