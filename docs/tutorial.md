@@ -145,8 +145,11 @@ Rscript scripts/plot_metagene.R --out results/tutorial/contexts_TSS.png --ylim 0
 
 ### Short and overlapping genes
 
-The README explains [how the region of a gene is
-determined](../README.md#how-the-metagene-profile-is-calculated). Two consequences are visible in the data:
+The region of each gene is limited by its neighbours and, depending on the stop flag, by
+its own other end; the rules are in the
+[technical reference](modern/README.md#gene-end-profiles). The tutorial data contain a
+450-bp gene (`gene05`), a 1,074-bp gene (`gene01`) and a gene nested in another one
+(`gene03` in `gene02`). Running the 5' profile with both flags shows the effect:
 
 ```bash
 for flag in 6 2; do
@@ -156,9 +159,20 @@ for flag in 6 2; do
 done
 ```
 
-With the default stop flag 6, genes shorter than 1,500 bp (the stop distance) lose the bins next to their TSS, and
-genes that overlap a neighbour's region lose or share sites. Flag 2 gives 17 genes instead of 15.
-Pick the flag deliberately and report it.
+With the default flag 6 the 5' profile contains 15 genes and with flag 2 it contains 17.
+
+* `gene01` is a 1,074-bp `-` gene with its TSS at 2,873. It is shorter than the stop
+  distance (1,500 bp), so with flag 6 its 5' region starts at 3,300 and the bins next to
+  the TSS are `na`. It has data in 25 bins with flag 6 and in 40 bins with flag 2.
+* The region of `gene05` (TSS at 15,054) is `chr1:12,920-14,003` with flag 6. It ends
+  1,051 bp before the TSS and lies within the region of its neighbour `gene04`, so
+  `gene05` is absent from the 5' profile. With flag 2 it has data in 5 bins.
+* In the 5' profile `gene03` is absent with both flags and `gene02`
+  is present only with flag 2. In the 3' profile `gene02` is present with both flags and
+  `gene03` with neither.
+
+Which flag is appropriate depends on the question. Whichever is chosen should be reported
+with the results.
 
 ## Part 6. Cleaning up old `bs-seq.pl` output with dzlab-tidy
 
