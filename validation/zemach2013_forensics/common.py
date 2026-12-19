@@ -15,7 +15,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-PROJECT = Path(os.environ.get("DZLAB_PROJECT", "/mnt/SG24TB_Data/dzlab-tools"))
+# default: the directory containing the repository (<root>/repo/validation/zemach2013_forensics)
+PROJECT = Path(os.environ.get("DZLAB_PROJECT", Path(__file__).resolve().parents[3]))
 PUBLISHED = PROJECT / "data/Zemach2013/WT_roots/published"
 REFERENCE = PROJECT / "data/reference/TAIR8/TAIR8_chr.fa"
 CONTEXTS = ("CG", "CHG", "CHH")

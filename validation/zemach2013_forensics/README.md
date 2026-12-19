@@ -4,8 +4,10 @@ Publication-specific scripts. They are not part of the `dzmeth` package and do n
 They run the upstream Perl pipeline (`git archive upstream-8ea06f1`) inside
 `environments/legacy_v1.sif` and compare the result site by site with the published single-c files.
 Results are written outside the repository, under
-`$DZLAB_PROJECT/results/comparison/Zemach2013_published_forensics_v1/` (default
-`DZLAB_PROJECT=/mnt/SG24TB_Data/dzlab-tools`). That directory's `REPORT.md` holds the findings.
+`$DZLAB_PROJECT/results/comparison/Zemach2013_published_forensics_v1/`. `DZLAB_PROJECT`
+defaults to the directory that contains the repository. The findings are in [`report/REPORT.md`](report/REPORT.md),
+a copy of that directory's `REPORT.md` with its small summary tables. The figures and
+100-kb bin table are not committed; `genomic.py` regenerates them.
 
 Python scripts need pandas and numpy (`genomic.py` also needs matplotlib). The `dzmeth` environment is
 enough for all but `genomic.py`. A separate uv venv works for that one.

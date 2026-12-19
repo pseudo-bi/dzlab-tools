@@ -8,7 +8,7 @@
 # Produces OUTDIR/sites.tsv.gz.  OUTDIR must not exist.
 set -euo pipefail
 tree=$(realpath "$1"); gff=$(realpath "$2"); ref=$(realpath "$3"); out=$4; cond=$5
-P=${DZLAB_PROJECT:-/mnt/SG24TB_Data/dzlab-tools}
+P=${DZLAB_PROJECT:-$(cd "$(dirname "$0")/../../.." && pwd)}
 here=$(cd "$(dirname "$0")" && pwd)
 test -e "$out" && { echo "refusing: $out exists" >&2; exit 1; }
 mkdir -p "$out/single-c"; out=$(realpath "$out")

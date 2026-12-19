@@ -12,7 +12,7 @@ set -euo pipefail
 tree=$(realpath "$1"); left=$(realpath "$2"); right=$(realpath "$3"); ref=$(realpath "$4")
 out=$5; seed=$6; shift 6
 here=$(cd "$(dirname "$0")" && pwd)
-P=${DZLAB_PROJECT:-/mnt/SG24TB_Data/dzlab-tools}
+P=${DZLAB_PROJECT:-$(cd "$(dirname "$0")/../../.." && pwd)}
 test -e "$out" && { echo "refusing: $out exists" >&2; exit 1; }
 mkdir -p "$out/perl5" "$out/single-c"
 out=$(realpath "$out")

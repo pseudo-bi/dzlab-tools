@@ -13,7 +13,7 @@
 # TREE defaults to the upstream script tree.
 set -euo pipefail
 id=$1; aid=$2; idx=$3; ref=$4; fa=$5; c2t=$6; mh=$7; rnd=$8; seed=$9; tree=${10:-}
-P=${DZLAB_PROJECT:-/mnt/SG24TB_Data/dzlab-tools}
+P=${DZLAB_PROJECT:-$(cd "$(dirname "$0")/../../.." && pwd)}
 F=$P/results/comparison/Zemach2013_published_forensics_v1
 here=$(cd "$(dirname "$0")" && pwd)
 tree=${tree:-$F/upstream_tree}

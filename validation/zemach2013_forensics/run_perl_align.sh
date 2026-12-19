@@ -15,7 +15,7 @@
 set -euo pipefail
 tree=$(realpath "$1"); idx=$(realpath "$2"); fa=$(realpath "$3"); c2t=$(realpath "$4")
 out=$5; maxhits=$6; mm=${7:-2}; l5=${8:-0}; l3=${9:-31}; r5=${10:-45}; r3=${11:-0}
-P=${DZLAB_PROJECT:-/mnt/SG24TB_Data/dzlab-tools}
+P=${DZLAB_PROJECT:-$(cd "$(dirname "$0")/../../.." && pwd)}
 SIF="$P/environments/legacy_v1.sif"
 BOWTIE=${BOWTIE:-"apptainer exec --bind $P:$P $SIF bowtie"}
 test -e "$out" && { echo "refusing: $out exists" >&2; exit 1; }
