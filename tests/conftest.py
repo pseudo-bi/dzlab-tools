@@ -72,7 +72,7 @@ def working_tree():
     """The original Perl tools as patched on this branch (the working tree)."""
     if not have_apptainer():
         pytest.skip("legacy Apptainer image not available")
-    return REPO
+    return REPO / "legacy"
 
 
 def need(path):

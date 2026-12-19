@@ -127,7 +127,7 @@ Rscript scripts/plot_metagene.R --out results/tutorial/CG_metagene.png \
     --tts "tutorial=results/tutorial/ends/CG_3.average.tsv"
 ```
 
-![CG metagene](images/tutorial_CG_metagene.png)
+![CG metagene](tutorial_CG_metagene.png)
 
 The profile recovers what was simulated: CG methylation of about 0.3 in the flanks drops to 0.08 from 1,200 bp
 upstream of the TSS and rises to about 0.7 about 250 bp inside the gene; at the TTS (right panel) the gene body is
@@ -147,7 +147,7 @@ Rscript scripts/plot_metagene.R --out results/tutorial/contexts_TSS.png --ylim 0
 
 The region of each gene is limited by its neighbours and, depending on the stop flag, by
 its own other end; the rules are in the
-[technical reference](modern/README.md#gene-end-profiles). The tutorial data contain a
+[technical reference](technical.md#gene-end-profiles). The tutorial data contain a
 450-bp gene (`gene05`), a 1,074-bp gene (`gene01`) and a gene nested in another one
 (`gene03` in `gene02`). Running the 5' profile with both flags shows the effect:
 
@@ -193,7 +193,7 @@ cp examples/tutorial/reference.fa results/perl/data/
 zcat examples/tutorial/reads.fastq.gz > results/perl/data/reads.fastq
 REPO=$PWD
 ( cd results/perl && apptainer exec --cleanenv --bind "$REPO:$REPO" --pwd "$REPO/results/perl" "$LEGACY_SIF" \
-    env PATH="$REPO:/usr/local/bin:/usr/bin:/bin" \
+    env PATH="$REPO/legacy:/usr/local/bin:/usr/bin:/bin" \
     perl -S bs-seq.pl --left-read data/reads.fastq --right-read data/reads.fastq \
       --reference data/reference.fa --base-name WT --read-size 76 --library-size 0 --mismatches 2 \
       --organism tutorial --left-splice 1 45 --right-splice 46 76 --single-ends 1 \
@@ -259,4 +259,4 @@ cat results/scratch/notes.txt
 * Check `call_summary.tsv` for every sample: the fraction of unique reads, and the conversion rate (methylation of
   an unmethylated spike-in, such as chloroplast or lambda, should be close to 0).
 * Technical details, benchmarks and the differences from the original Perl tools are in
-  [`docs/modern/README.md`](modern/README.md).
+  [`docs/technical.md`](technical.md).

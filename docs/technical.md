@@ -2,7 +2,7 @@
 
 This document gives the analytical definitions, compatibility information and
 benchmarks for `dzmeth`. Installation and usage are described in the
-[main README](../../README.md), and a worked example in the
+[main README](../README.md), and a worked example in the
 [tutorial](../tutorial.md).
 
 The repository contains the original DZLab Tools Perl scripts with minimal fixes,
@@ -20,7 +20,7 @@ and two additional tools:
 | | description | where | how to run |
 |---|---|---|---|
 | Original | the upstream Perl tools, unchanged | tag `upstream-8ea06f1` (= `master`) | run the scripts from the tag |
-| Corrected | the same definitions, with the errors listed under [Fixes](#fixes-to-the-original-perl-tools) removed | Perl scripts on `development` | run the patched scripts, or `dzmeth` |
+| Corrected | the same definitions, with the errors listed under [Fixes](#fixes-to-the-original-perl-tools) removed | Perl scripts in `legacy/` | run the patched scripts, or `dzmeth` |
 | `dzmeth --legacy` | reproduces the original behaviour, errors included | `python/`, `csrc/` | `dzmeth ... --legacy` |
 | Published-data reconstruction | analysis of how the GEO files of one publication were generated | branch `validation/zemach2013` | not part of the software |
 
@@ -279,6 +279,6 @@ from `DZLAB_PROJECT_ROOT`; the default is the directory that contains the reposi
 with `data/`, `environments/` and `results/` beside it. The expected checksums are
 in `tests/baseline/validation_assets.sha256`.
 
-`validation/zemach2013_fig6d.py` compares gene-end profiles computed by `dzmeth` with
+`validation/zemach2013/fig6d.py` compares gene-end profiles computed by `dzmeth` with
 profiles computed from published files. It checks the analysis steps only and does
 not reconstruct the published counts.

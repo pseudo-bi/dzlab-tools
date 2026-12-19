@@ -2,18 +2,18 @@
 
 DZLab Tools is a collection of programs for bisulfite-sequencing (BS-seq) methylation
 analysis, developed in the Zilberman laboratory. This repository contains the original Perl
-tools, with minimal fixes, and two programs that do not require them:
+tools, with minimal fixes, in [`legacy/`](legacy/), and two programs that do not require them:
 
 * **`dzmeth`** takes single-end bisulfite FASTQ files to per-cytosine methylation counts,
   fixed-window and per-gene methylation, and TSS/TTS metagene profiles. It uses the analytical
   definitions of the original scripts (`bs-seq.pl`, `window_gff.pl`, `ends_analysis.pl`,
   `average_ends_new.pl`) and is considerably faster; see the
-  [benchmarks](docs/modern/README.md#benchmarks) for the conditions.
+  [benchmarks](docs/technical.md#benchmarks) for the conditions.
 * **`dzlab-tidy`** removes the large intermediate files that `bs-seq.pl` leaves behind.
 
 No knowledge of the Perl tools is needed. A tutorial with a small built-in data set is in
 [`docs/tutorial.md`](docs/tutorial.md); analytical definitions, compatibility with the Perl
-tools and benchmarks are in the [technical reference](docs/modern/README.md).
+tools and benchmarks are in the [technical reference](docs/technical.md).
 
 ## Scope
 
@@ -299,7 +299,7 @@ head -2 results/legacy_single_c/sample-chr1.single-c-CG.gff.merged
 `dzmeth run --legacy-gff` writes them under `legacy_gff/` in the run directory
 (this takes a lot of disk space on a real genome, about 2.5 GB for 40 million reads).
 The separate `--legacy` flag reproduces the old tools' historical errors and is only for
-regression comparisons; see the [technical reference](docs/modern/README.md).
+regression comparisons; see the [technical reference](docs/technical.md).
 
 ### 8. Safe cleanup with dzlab-tidy
 
@@ -401,7 +401,7 @@ All tables are tab-separated with a header line unless stated. Positions are 1-b
   The fragments should be unique in your genome, so very short fragments (below about
   25 nt) in a large genome produce many repeats that are discarded. Only the 76-nt
   workflow has been compared with the original tools on a full genome (one *Arabidopsis*
-  data set, see the [technical reference](docs/modern/README.md#compatibility-with-the-perl-tools));
+  data set, see the [technical reference](docs/technical.md#compatibility-with-the-perl-tools));
   other lengths run the same code but were tested on the small tutorial data only.
 * **Single-end only.** Paired-end reads are not supported; analyse the first mate as single-end if you
   must, or use a paired-end tool.
@@ -425,7 +425,7 @@ All tables are tab-separated with a header line unless stated. Positions are 1-b
 5,000 bp on each side of the 5' end (`--end 5`, TSS) or the 3' end (`--end 3`, TTS). The
 `average` step then combines the genes bin by bin. The definitions are those of the
 original `ends_analysis.pl` and `average_ends_new.pl`. The formulas are given in the
-[technical reference](docs/modern/README.md#gene-end-profiles); the points that matter
+[technical reference](docs/technical.md#gene-end-profiles); the points that matter
 for interpreting a profile are:
 
 * **Orientation.** Cytosines of both strands are used, one context at a time. Bins run from
@@ -455,7 +455,7 @@ The annotation must contain one record per gene (see
 
 Windows and gene-level values are sums of `c` and `t` over the window or the gene, so
 they weight cytosines by coverage (technical reference:
-[windows and genes](docs/modern/README.md#windows-and-genes)).
+[windows and genes](docs/technical.md#windows-and-genes)).
 
 ## Output directory and temporary file safety
 
@@ -498,16 +498,16 @@ pytest                   # complete suite, with the real-data checks when their 
 
 Most tests need bowtie 1; the tests that compare with the original Perl tools also need the Apptainer image
 `environments/legacy_v1.sif` (built from `environments/legacy_v1.def`). See the
-[technical reference](docs/modern/README.md#tests) for where the test data are expected. The tests that
+[technical reference](docs/technical.md#tests) for where the test data are expected. The tests that
 only need bowtie use the `DZMETH_BOWTIE` / `DZMETH_BOWTIE_BUILD` variables described above.
 
 ## Further documentation
 
 * [`docs/tutorial.md`](docs/tutorial.md): step-by-step tutorial with the example data and explained outputs.
 * [`examples/tutorial/`](examples/tutorial/): the tutorial data and the script that generates them.
-* [`docs/modern/README.md`](docs/modern/README.md): technical reference with the analytical definitions,
+* [`docs/technical.md`](docs/technical.md): technical reference with the analytical definitions,
   legacy and corrected modes, fixes to the Perl tools, compatibility checks and benchmarks.
-* The original Perl code is unchanged on branch `master` and under the tag `upstream-8ea06f1`.
+* The original Perl tools, with minimal fixes, are in [`legacy/`](legacy/); the unchanged upstream code is on branch `master` and under the tag `upstream-8ea06f1`.
 * Branch `validation/zemach2013` holds a technical note on how a published data set
   (Zemach et al. 2013, GSM1014124) was generated, with the scripts used. It is not needed to use the software.
 
