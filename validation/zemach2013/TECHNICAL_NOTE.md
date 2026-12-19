@@ -1,8 +1,8 @@
 # Reconstruction of the processing of the published wild-type root bisulfite data (GSM1014124)
 
 Technical note. The analysis concerns the data set published with Zemach et al. (2013) and is
-specific to it. It is not part of `dzmeth`. The scripts are in the parent directory, and
-this directory holds the summary tables cited below. The full intermediate results (about 170 GB) are not part of the repository.
+specific to it. It is not part of `dzmeth`. The scripts are in this directory and the summary tables cited
+below are in `tables/` (see [README.md](README.md)). The full intermediate results (about 170 GB) are not part of the repository.
 
 ## 1. Summary
 
@@ -223,17 +223,6 @@ reconstruction reduces the largest deviation in CG by about 40 %.
   of the published files and is not recommended for new analyses.
 * The inferred published choices cover only a small part of the 4.77 million random choices: 1,428 in the first
   set, and 5,001 and 6,020 in a revised set, which gave the same conclusion.
-
-## 7. Files
-
-| file | content |
-|---|---|
-| `experiments.tsv`, `experiments_supplementary.tsv` | all runs, with input checksums, parameters, seeds, bowtie statistics and site statistics |
-| `E02_trunc_summary.txt`, `E02_trunc_decomposition.tsv` | site classification of the best reconstruction |
-| `genomic_strata.tsv`, `genomic_te_families.tsv` | agreement by region, annotation, strand, GC content, TE family |
-| `seed_noise_floor.tsv` | agreement between runs differing in the seed |
-| `profiles_fig6d_summary.tsv` | gene-end profile comparison (section 5) |
-| `best_reconstruction_MD5SUMS` | checksums of the reconstructed single-cytosine files (the files are not in the repository) |
 
 ## References
 

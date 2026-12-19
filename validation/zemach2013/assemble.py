@@ -3,7 +3,7 @@
 outputs the way the published files were demonstrably assembled, and decompose
 the remaining differences.
 
-Model (see report/TECHNICAL_NOTE.md, sections 1 and 3.4):
+Model (see TECHNICAL_NOTE.md, sections 1 and 3.4):
   published = sum over runs of per-run single-c counts, except that the
   SRR578936 CHH output for chr1 ends after TRUNC_POS (truncated file).
 

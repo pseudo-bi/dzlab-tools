@@ -15,7 +15,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-# default: the directory containing the repository (<root>/repo/validation/zemach2013_forensics)
+# default: the directory containing the repository (<root>/repo/validation/zemach2013)
 PROJECT = Path(os.environ.get("DZLAB_PROJECT", Path(__file__).resolve().parents[3]))
 PUBLISHED = PROJECT / "data/Zemach2013/WT_roots/published"
 REFERENCE = PROJECT / "data/reference/TAIR8/TAIR8_chr.fa"

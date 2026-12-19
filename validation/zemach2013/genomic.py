@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Genomic distribution of the published-vs-reconstruction discrepancy (section 3.3 of report/TECHNICAL_NOTE.md).
+"""Genomic distribution of the published-vs-reconstruction discrepancy (section 3.3 of TECHNICAL_NOTE.md).
 
 Compares two reconstructions with the published single-c counts:
   historical  experiments/E00_upstream_rand0/inventory/merged_<ctx>.pkl  (c_p,t_p,c_r,t_r)
