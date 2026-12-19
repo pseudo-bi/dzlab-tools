@@ -67,10 +67,79 @@ def site_scores(rec, kind, rounded):
 
 
 # ---------------------------------------------------------------------------
+# output safety: results are never replaced silently
+# ---------------------------------------------------------------------------
+
+def _refuse_existing(paths, overwrite):
+    """Exit unless none of `paths` exists (or --overwrite was given).  Nothing is deleted."""
+    if overwrite:
+        return
+    found = [str(p) for p in paths if p and os.path.lexists(p)]
+    if found:
+        shown = "\n  ".join(found[:8]) + (f"\n  ... and {len(found) - 8} more" if len(found) > 8 else "")
+        raise SystemExit("dzmeth: refusing to overwrite existing output:\n  " + shown +
+                         "\nUse a new output location, or add --overwrite to replace these files.")
+
+
+def _refuse_nonempty_dir(path, overwrite):
+    if path and not overwrite and os.path.isdir(path) and any(os.scandir(path)):
+        raise SystemExit(f"dzmeth: output directory {path} is not empty; use a new directory "
+                         "or add --overwrite to write into it (existing files of the same name are replaced).")
+
+
+def _run_outputs(out, a):
+    names = ["sites.tsv", "sites.tsv.gz", "call_summary.tsv", "bowtie_summary.tsv"]
+    if a.command == "run":
+        names += [f"windows_w{a.window}.tsv.gz", "run.json"]
+        if a.annotation:
+            names += [f"loci/loci_{c}.tsv" for c in io.CONTEXTS]
+            names += [f"ends/{c}_{e}.{k}.tsv" for c in io.CONTEXTS for e in (5, 3) for k in ("ends", "average")]
+        if a.legacy_gff:
+            names += ["legacy_gff"]
+    return [out / n for n in names]
+
+
+def _warn_unmatched_annotation(annotation, chroms, log=None):
+    """Warn when annotation sequence names do not occur among the methylation data (names are case-insensitive)."""
+    names = set()
+    with io.open_text(annotation) as fh:
+        for line in fh:
+            if line.strip() and not line.startswith("#"):
+                names.add(line.split("\t", 1)[0].lower())
+    data = {str(c).lower() for c in chroms}
+    msg = None
+    if names and not (names & data):
+        msg = (f"none of the annotation sequence names ({', '.join(sorted(names)[:5])}...) occurs in the "
+               f"methylation data ({', '.join(sorted(data)[:5])}...); the gene-level and metagene results will be empty. "
+               "Use the same chromosome names in the reference and the annotation.")
+    elif names - data:
+        msg = (f"{len(names - data)} annotation sequence name(s) are absent from the methylation data "
+               f"(e.g. {sorted(names - data)[0]}); their genes are ignored.")
+    if msg:
+        (log or (lambda m: print(m, file=sys.stderr)))("WARNING: " + msg)
+
+
+# ---------------------------------------------------------------------------
 # sub-commands
 # ---------------------------------------------------------------------------
 
+def _check_index_matches(prefix, ref, log):
+    """An existing index must come from this reference (its sha256 is recorded at build time)."""
+    recorded = reference.index_source(prefix)
+    if recorded is None:
+        log(f"WARNING: {prefix} has no record of its reference; cannot check that it matches {ref}")
+    elif recorded != reference.file_sha256(ref):
+        raise SystemExit(f"dzmeth: the index {prefix} was built from a different file than {ref}. "
+                         "Use another --index-dir (or --index), or rebuild the index in a new directory.")
+
+
 def cmd_index(a):
+    prefix = os.path.join(a.out_dir, f"{os.path.basename(a.reference)}.c2t")
+    if reference.index_exists(prefix) and not a.overwrite:
+        _check_index_matches(prefix, a.reference, print)
+        print(f"index already exists and matches the reference: {prefix}", file=sys.stderr)
+        print(prefix)
+        return
     prefix = reference.build_index(a.reference, a.out_dir, bowtie_build=a.bowtie_build or tools.bowtie_build())
     print(prefix)
 
@@ -79,10 +148,12 @@ def _resolve_index(a, out_dir, log):
     if a.index:
         if not reference.index_exists(a.index):
             raise SystemExit(f"dzmeth: bowtie index {a.index} not found")
+        _check_index_matches(a.index, a.reference, log)
         return a.index, 0.0
     idx_dir = Path(a.index_dir or out_dir / "index")
     prefix = idx_dir / f"{Path(a.reference).name}.c2t"
     if reference.index_exists(str(prefix)):
+        _check_index_matches(str(prefix), a.reference, log)
         log(f"using existing index {prefix}")
         return str(prefix), 0.0
     t0 = time.time()
@@ -93,6 +164,7 @@ def _resolve_index(a, out_dir, log):
 
 def cmd_call(a):
     out = Path(a.out_dir)
+    _refuse_existing(_run_outputs(out, a), a.overwrite)
     out.mkdir(parents=True, exist_ok=True)
     index, _ = _resolve_index(a, out, print)
     res = align.call_methylation(
@@ -114,6 +186,8 @@ def _compress(src, dst, threads=None):
 
 
 def cmd_windows(a):
+    _refuse_existing([a.out], a.overwrite)
+    _refuse_nonempty_dir(a.legacy_gff_dir, a.overwrite)
     df = io.read_sites(a.sites)
     win = windows.compute_windows(df, a.width, a.step, legacy_last_window=a.legacy)
     windows.write_windows_tsv(win, a.out, include_empty=a.include_empty)
@@ -122,7 +196,9 @@ def cmd_windows(a):
 
 
 def cmd_loci(a):
+    _refuse_existing([a.out], a.overwrite)
     rec, _ = load_records(a.input, a.context)
+    _warn_unmatched_annotation(a.annotation, rec["chrom"].unique())
     ann = loci.read_loci(a.annotation, tag=a.tag, feature=a.feature)
     res = loci.compute_loci(rec.rename(columns={"start": "pos"}), ann)
     loci.write_loci(res, a.out, legacy_gff=a.legacy_gff, context=a.context)
@@ -146,7 +222,9 @@ def _read_ids(path):
 
 
 def cmd_ends(a):
+    _refuse_existing([a.out, a.average], a.overwrite)
     rec, kind = load_records(a.input, a.context)
+    _warn_unmatched_annotation(a.annotation, rec["chrom"].unique())
     names, mat = run_ends(rec, kind, a.annotation, a.end, a, a.legacy)
     lines = ends.format_ends(names, mat, genes=_read_ids(a.genes))
     with open(a.out, "w") as fh:
@@ -158,6 +236,8 @@ def cmd_ends(a):
 
 
 def cmd_average(a):
+    if a.out != "-":
+        _refuse_existing([a.out], a.overwrite)
     rows = average.read_ends(a.ends)
     n = a.scores or (len(rows[0][1]) if rows else 0)
     with open(a.out, "w") if a.out != "-" else sys.stdout as fh:
@@ -177,11 +257,13 @@ def export_legacy_single_c(df, out_dir, base_name):
 
 
 def cmd_export_gff(a):
+    _refuse_nonempty_dir(a.out_dir, a.overwrite)
     export_legacy_single_c(io.read_sites(a.sites), a.out_dir, a.base_name)
 
 
 def cmd_run(a):
     out = Path(a.out_dir)
+    _refuse_existing(_run_outputs(out, a), a.overwrite)
     out.mkdir(parents=True, exist_ok=True)
     t_start = time.time()
     log_fh = open(out / "dzmeth.log", "a")
@@ -218,6 +300,7 @@ def cmd_run(a):
 
     if a.annotation:
         t0 = time.time()
+        _warn_unmatched_annotation(a.annotation, sites["chrom"].astype(str).unique(), log)
         ann_loci = loci.read_loci(a.annotation, tag=a.tag)
         (out / "loci").mkdir(exist_ok=True)
         (out / "ends").mkdir(exist_ok=True)
@@ -276,8 +359,11 @@ def _add_align_args(p):
     p.add_argument("--chunks", type=int, help="number of read chunks aligned at the same time (default: --threads); each runs two bowtie processes")
     p.add_argument("--bowtie", help="bowtie command line (default $DZMETH_BOWTIE or bowtie on PATH)")
     p.add_argument("--bowtie-build", help="bowtie-build command line")
-    p.add_argument("--temp-dir", help="directory for temporary files (default <out-dir>/tmp)")
-    p.add_argument("--keep-temp", action="store_true")
+    p.add_argument("--temp-dir", help="directory for temporary files (default: the output directory); dzmeth works in a "
+                   "private dzmeth-tmp-* subdirectory and removes only that")
+    p.add_argument("--keep-temp", action="store_true", help="do not remove the temporary files (their location is logged)")
+    p.add_argument("--overwrite", action="store_true",
+                   help="replace existing result files of the same name (by default dzmeth refuses)")
 
 
 def _add_ends_args(p):
@@ -298,6 +384,7 @@ def main(argv=None):
     p.add_argument("reference")
     p.add_argument("--out-dir", required=True)
     p.add_argument("--bowtie-build")
+    p.add_argument("--overwrite", action="store_true", help="rebuild an index that already exists")
     p.set_defaults(func=cmd_index)
 
     p = sub.add_parser("call", help="align reads and count methylation per cytosine -> sites.tsv.gz")
@@ -313,6 +400,7 @@ def main(argv=None):
     p.add_argument("--legacy", action="store_true", help="drop a final 1-bp window as window_gff.pl did")
     p.add_argument("--legacy-gff-dir", help="also write bs-seq.pl-style window GFF files here")
     p.add_argument("--base-name", default="out")
+    p.add_argument("--overwrite", action="store_true", help="replace existing output files")
     p.set_defaults(func=cmd_windows)
 
     p = sub.add_parser("loci", help="methylation summed over annotated loci (e.g. genes)")
@@ -323,6 +411,7 @@ def main(argv=None):
     p.add_argument("--feature", help="only annotation records of this feature type")
     p.add_argument("--out", required=True)
     p.add_argument("--legacy-gff", action="store_true", help="window_gff.pl --gff output format")
+    p.add_argument("--overwrite", action="store_true", help="replace existing output files")
     p.set_defaults(func=cmd_loci)
 
     p = sub.add_parser("ends", help="gene-end methylation profiles (ends_analysis.pl)")
@@ -337,6 +426,7 @@ def main(argv=None):
                    help="drop the last locus of every sequence and use legacy-rounded site scores")
     p.add_argument("--out", required=True)
     p.add_argument("--average", help="also write the per-bin average table here")
+    p.add_argument("--overwrite", action="store_true", help="replace existing output files")
     p.set_defaults(func=cmd_ends)
 
     p = sub.add_parser("average", help="average a gene-end matrix per bin (average_ends_new.pl)")
@@ -344,12 +434,14 @@ def main(argv=None):
     p.add_argument("--bin-width", type=int, default=100)
     p.add_argument("--scores", type=int, help="number of bins (default: from the file)")
     p.add_argument("--out", default="-")
+    p.add_argument("--overwrite", action="store_true", help="replace existing output files")
     p.set_defaults(func=cmd_average)
 
     p = sub.add_parser("export-gff", help="write bs-seq.pl-style merged single-c GFF files")
     p.add_argument("sites")
     p.add_argument("--out-dir", required=True)
     p.add_argument("--base-name", default="out")
+    p.add_argument("--overwrite", action="store_true", help="replace existing output files")
     p.set_defaults(func=cmd_export_gff)
 
     p = sub.add_parser("run", help="complete workflow: FASTQ -> sites, windows, loci, gene-end profiles")

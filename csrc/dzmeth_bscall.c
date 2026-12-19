@@ -166,12 +166,14 @@ static void write_fasta(FILE *f, const fqrec_t *q) {
 
 static int cmd_prepare(int argc, char **argv) {
     int nchunks = 0, select = -1, fds[8], nfds = 0;
+    long read_size = 0;     /* 0: do not check read lengths */
     const char *prefix = NULL;
     int i = 0;
     for (; i < argc; i++) {
         if (!strcmp(argv[i], "--chunks") && i + 1 < argc) nchunks = atoi(argv[++i]);
         else if (!strcmp(argv[i], "--out-prefix") && i + 1 < argc) prefix = argv[++i];
         else if (!strcmp(argv[i], "--select") && i + 1 < argc) select = atoi(argv[++i]);
+        else if (!strcmp(argv[i], "--read-size") && i + 1 < argc) read_size = atol(argv[++i]);
         else if (!strcmp(argv[i], "--fd") && i + 1 < argc) {
             if (nfds == 8) die("prepare: at most 8 --fd");
             fds[nfds++] = atoi(argv[++i]);
@@ -213,6 +215,10 @@ static int cmd_prepare(int argc, char **argv) {
     while (fastq_next(&r, q)) {
         int k = (int)(n % (uint64_t)nchunks);
         n++;
+        if (read_size && (long)q->seqlen != read_size)
+            die("read %s has %zu bases but --read-size is %ld; all reads must have exactly the same length "
+                "(trim or filter them first, or set --read-size and the splices to match)",
+                q->name, q->seqlen, read_size);
         if (select >= 0 && k != select) continue;
         /* convert.pl c2t: lines that start with [ACGTN] (any case) are converted */
         if (strchr("ACGTNacgtn", q->seq[0]) && q->seq[0])

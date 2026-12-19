@@ -24,6 +24,7 @@ import re
 import shlex
 import shutil
 import subprocess
+import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -67,95 +68,108 @@ def call_methylation(reads, reference, index, out_dir, *, read_size, left_splice
     chunks = chunks or threads
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    tmp = Path(temp_dir) if temp_dir else out_dir / "tmp"
-    tmp.mkdir(parents=True, exist_ok=True)
-    bscall = tools.bscall()
-    bowtie_cmd = shlex.split(bowtie or tools.bowtie())
-    compressor = [shutil.which("pigz"), "-1", "-p", "1", "-c"] if shutil.which("pigz") else ["gzip", "-1", "-c"]
-    timings = {}
-    trims = {
-        "left": (left_splice[0] - 1, read_size - left_splice[1]),
-        "right": (right_splice[0] - 1, read_size - right_splice[1]),
-    }
+    # Temporary files live in a private directory created inside the requested
+    # location (default: the output directory).  Only that private directory is
+    # ever removed, so a --temp-dir that holds other files is never touched.
+    tmp_base = Path(temp_dir) if temp_dir else out_dir
+    tmp_base.mkdir(parents=True, exist_ok=True)
+    tmp = Path(tempfile.mkdtemp(prefix="dzmeth-tmp-", dir=tmp_base))
+    try:
+        bscall = tools.bscall()
+        bowtie_cmd = shlex.split(bowtie or tools.bowtie())
+        compressor = [shutil.which("pigz"), "-1", "-p", "1", "-c"] if shutil.which("pigz") else ["gzip", "-1", "-c"]
+        timings = {}
+        trims = {
+            "left": (left_splice[0] - 1, read_size - left_splice[1]),
+            "right": (right_splice[0] - 1, read_size - right_splice[1]),
+        }
 
-    def job(k):
-        """prepare --select k | (bowtie left, bowtie right), both via pipes."""
-        fds = {side: os.pipe() for side in ("left", "right")}
-        procs, errs = {}, {}
-        try:
+        def job(k):
+            """prepare --select k | (bowtie left, bowtie right), both via pipes."""
+            fds = {side: os.pipe() for side in ("left", "right")}
+            procs, errs = {}, {}
+            try:
+                for side in ("left", "right"):
+                    t5, t3 = trims[side]
+                    errs[side] = open(tmp / f"{side}.{k}.log", "w+")
+                    cmd = bowtie_cmd + bowtie_args(index, mismatches, t5, t3, max_hits) + ["-"]
+                    procs[side] = subprocess.Popen(cmd, stdin=fds[side][0], stdout=subprocess.PIPE,
+                                                   stderr=errs[side])
+                    os.close(fds[side][0])
+                    # the output is gzip-compressed on the fly (dzmeth-bscall reads it through zlib)
+                    with open(tmp / f"{side}.{k}.out", "wb") as fh:
+                        procs[side + "_gz"] = subprocess.Popen(compressor, stdin=procs[side].stdout, stdout=fh)
+                    procs[side].stdout.close()
+                w = [fds["left"][1], fds["right"][1]]
+                prep = subprocess.Popen([bscall, "prepare", "--chunks", str(chunks), "--select", str(k),
+                                         "--read-size", str(read_size),
+                                         "--fd", str(w[0]), "--fd", str(w[1]), *map(str, reads)],
+                                        pass_fds=w, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+                for fd in w:
+                    os.close(fd)
+                prep_err = prep.communicate()[1]
+                if prep.returncode != 0:      # report the real cause (e.g. wrong read length) first
+                    for p in procs.values():
+                        if p.poll() is None:
+                            p.kill()
+                    raise RuntimeError(f"reading the reads failed:\n{prep_err[-2000:]}")
+                stats = {}
+                for side in ("left", "right"):
+                    if procs[side + "_gz"].wait() != 0:
+                        raise RuntimeError(f"compressing bowtie output ({side}, chunk {k}) failed")
+                    rc = procs[side].wait()
+                    errs[side].seek(0)
+                    text = errs[side].read()
+                    if rc != 0:
+                        raise RuntimeError(f"bowtie ({side}, chunk {k}) failed:\n{text[-2000:]}")
+                    stats[side] = _parse_bowtie_log(text)
+                if prep.returncode != 0:
+                    raise RuntimeError(f"reading the reads failed:\n{prep_err[-2000:]}")
+                return stats
+            finally:
+                for p in procs.values():
+                    if p.poll() is None:
+                        p.kill()
+                for f in errs.values():
+                    f.close()
+
+        t0 = time.time()
+        bt = {"left": {}, "right": {}}
+        # all chunks run at once: the slower right-fragment searches and the
+        # faster left ones share the cores (more processes than cores is intended)
+        with ThreadPoolExecutor(max_workers=chunks) as pool:
+            for stats in pool.map(job, range(chunks)):
+                for side in ("left", "right"):
+                    for key, v in stats[side].items():
+                        bt[side][key] = bt[side].get(key, 0) + v
+        timings["bowtie_s"] = time.time() - t0
+        log(f"reads streamed to bowtie: {chunks} chunks x 2 fragments ({timings['bowtie_s']:.1f} s)")
+
+        t0 = time.time()
+        sites = out_dir / "sites.tsv"
+        cmd = [bscall, "call", "--reference", str(reference), "--chunks", str(chunks),
+               "--left", str(tmp / "left"), "--right", str(tmp / "right"),
+               "--read-size", str(read_size),
+               "--left-splice", *map(str, left_splice), "--right-splice", *map(str, right_splice),
+               "--max-hits", str(max_hits), "--library-size", str(library_size),
+               "--sites", str(sites), "--summary", str(out_dir / "call_summary.tsv")]
+        if trust_dash_2:
+            cmd.append("--trust-dash-2")
+        if legacy:
+            cmd.append("--legacy")
+        subprocess.run(cmd + [str(r) for r in reads], check=True)
+        timings["call_s"] = time.time() - t0
+        log(f"fragment selection and counting ({timings['call_s']:.1f} s)")
+
+        with open(out_dir / "bowtie_summary.tsv", "w") as fh:
+            fh.write("fragment\tkey\tvalue\n")
             for side in ("left", "right"):
-                t5, t3 = trims[side]
-                errs[side] = open(tmp / f"{side}.{k}.log", "w+")
-                cmd = bowtie_cmd + bowtie_args(index, mismatches, t5, t3, max_hits) + ["-"]
-                procs[side] = subprocess.Popen(cmd, stdin=fds[side][0], stdout=subprocess.PIPE,
-                                               stderr=errs[side])
-                os.close(fds[side][0])
-                # the output is gzip-compressed on the fly (dzmeth-bscall reads it through zlib)
-                with open(tmp / f"{side}.{k}.out", "wb") as fh:
-                    procs[side + "_gz"] = subprocess.Popen(compressor, stdin=procs[side].stdout, stdout=fh)
-                procs[side].stdout.close()
-            w = [fds["left"][1], fds["right"][1]]
-            prep = subprocess.Popen([bscall, "prepare", "--chunks", str(chunks), "--select", str(k),
-                                     "--fd", str(w[0]), "--fd", str(w[1]), *map(str, reads)],
-                                    pass_fds=w, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
-            for fd in w:
-                os.close(fd)
-            prep_err = prep.communicate()[1]
-            stats = {}
-            for side in ("left", "right"):
-                if procs[side + "_gz"].wait() != 0:
-                    raise RuntimeError(f"compressing bowtie output ({side}, chunk {k}) failed")
-                rc = procs[side].wait()
-                errs[side].seek(0)
-                text = errs[side].read()
-                if rc != 0:
-                    raise RuntimeError(f"bowtie ({side}, chunk {k}) failed:\n{text[-2000:]}")
-                stats[side] = _parse_bowtie_log(text)
-            if prep.returncode != 0:
-                raise RuntimeError(f"reading the reads failed:\n{prep_err[-2000:]}")
-            return stats
-        finally:
-            for p in procs.values():
-                if p.poll() is None:
-                    p.kill()
-            for f in errs.values():
-                f.close()
-
-    t0 = time.time()
-    bt = {"left": {}, "right": {}}
-    # all chunks run at once: the slower right-fragment searches and the
-    # faster left ones share the cores (more processes than cores is intended)
-    with ThreadPoolExecutor(max_workers=chunks) as pool:
-        for stats in pool.map(job, range(chunks)):
-            for side in ("left", "right"):
-                for key, v in stats[side].items():
-                    bt[side][key] = bt[side].get(key, 0) + v
-    timings["bowtie_s"] = time.time() - t0
-    log(f"reads streamed to bowtie: {chunks} chunks x 2 fragments ({timings['bowtie_s']:.1f} s)")
-
-    t0 = time.time()
-    sites = out_dir / "sites.tsv"
-    cmd = [bscall, "call", "--reference", str(reference), "--chunks", str(chunks),
-           "--left", str(tmp / "left"), "--right", str(tmp / "right"),
-           "--read-size", str(read_size),
-           "--left-splice", *map(str, left_splice), "--right-splice", *map(str, right_splice),
-           "--max-hits", str(max_hits), "--library-size", str(library_size),
-           "--sites", str(sites), "--summary", str(out_dir / "call_summary.tsv")]
-    if trust_dash_2:
-        cmd.append("--trust-dash-2")
-    if legacy:
-        cmd.append("--legacy")
-    subprocess.run(cmd + [str(r) for r in reads], check=True)
-    timings["call_s"] = time.time() - t0
-    log(f"fragment selection and counting ({timings['call_s']:.1f} s)")
-
-    with open(out_dir / "bowtie_summary.tsv", "w") as fh:
-        fh.write("fragment\tkey\tvalue\n")
-        for side in ("left", "right"):
-            for key, v in sorted(bt[side].items()):
-                fh.write(f"{side}\t{key}\t{v}\n")
-
-    tmp_bytes = sum(p.stat().st_size for p in tmp.iterdir() if p.is_file())
-    if not keep_temp:
-        shutil.rmtree(tmp)
+                for key, v in sorted(bt[side].items()):
+                    fh.write(f"{side}\t{key}\t{v}\n")
+        tmp_bytes = sum(p.stat().st_size for p in tmp.iterdir() if p.is_file())
+    finally:
+        if keep_temp:
+            log(f"temporary files kept in {tmp}")
+        else:
+            shutil.rmtree(tmp, ignore_errors=True)
     return {"sites": sites, "timings": timings, "temp_bytes": tmp_bytes, "bowtie": bt}
