@@ -1,0 +1,19 @@
+##gff-version 3
+chr1	example	gene	1800	2873	.	-	.	ID=gene01
+chr1	example	gene	5726	7315	.	-	.	ID=gene02
+chr1	example	gene	6226	7025	.	+	.	ID=gene03
+chr1	example	gene	10636	12920	.	-	.	ID=gene04
+chr1	example	gene	15054	15503	.	+	.	ID=gene05
+chr1	example	gene	18196	20022	.	-	.	ID=gene06
+chr1	example	gene	23030	25592	.	-	.	ID=gene07
+chr1	example	gene	28217	31402	.	-	.	ID=gene08
+chr1	example	gene	34732	35765	.	-	.	ID=gene09
+chr1	example	gene	39747	42002	.	-	.	ID=gene10
+chr1	example	gene	44650	47088	.	-	.	ID=gene11
+chr1	example	gene	49397	52521	.	+	.	ID=gene12
+chr2	example	gene	3500	4835	.	+	.	ID=gene13
+chr2	example	gene	7272	10554	.	-	.	ID=gene14
+chr2	example	gene	13575	16441	.	-	.	ID=gene15
+chr2	example	gene	18475	20172	.	+	.	ID=gene16
+chr2	example	gene	23552	25625	.	+	.	ID=gene17
+chr2	example	gene	29598	32330	.	+	.	ID=gene18
