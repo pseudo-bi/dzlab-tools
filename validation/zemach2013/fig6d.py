@@ -19,7 +19,7 @@ Profiles are computed for every combination of
                      corrected   last gene kept, unrounded scores
 and compared bin by bin.  Usage:
 
-    validation/zemach2013_fig6d.py --project "$DZLAB_PROJECT_ROOT" \
+    validation/zemach2013/fig6d.py --project "$DZLAB_PROJECT_ROOT" \
         --pipeline-sites results/updated/dzmeth_full_corrected_v1/sites.tsv.gz \
         --pipeline-legacy-sites results/updated/dzmeth_full_legacy_v2/sites.tsv.gz \
         --out results/comparison/Zemach2013_Fig6D_v2
@@ -32,7 +32,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "python"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "python"))
 from dzmeth import average, ends, io, loci  # noqa: E402
 
 CONTEXTS = ("CG", "CHG", "CHH")

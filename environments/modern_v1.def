@@ -13,7 +13,7 @@ From: debian:bookworm
     python /opt/dzmeth/python
     csrc /opt/dzmeth/csrc
     README.md /opt/dzmeth/README.md
-    docs/modern/README.md /opt/dzmeth/docs/modern/README.md
+    docs/technical.md /opt/dzmeth/docs/technical.md
 
 %post
     apt-get update

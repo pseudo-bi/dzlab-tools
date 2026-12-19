@@ -4,7 +4,7 @@ Checks the three objectives separately:
 1. historical implementation: dzmeth reproduces ends_analysis.pl / window_gff.pl
    exactly on the published data and the existing reconstruction exactly;
 2. published dataset: the gene selection derived from the published GEO data;
-3. figure definition: handled by validation/zemach2013_fig6d.py (reported, not
+3. figure definition: handled by validation/zemach2013/fig6d.py (reported, not
    asserted, because the published processing cannot be regenerated exactly).
 """
 import numpy as np
