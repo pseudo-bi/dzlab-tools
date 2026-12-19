@@ -21,3 +21,8 @@ uv run pytest -m "not slow"
 ```
 
 Reproducible environments (Apptainer definitions) are in `environments/`.
+
+## Acknowledgment
+
+AI-assisted development tools, including Claude Code and ChatGPT, were used during implementation, testing,
+and validation.
