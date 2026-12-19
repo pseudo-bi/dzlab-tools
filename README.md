@@ -1,21 +1,21 @@
 # DZLab Tools
 
-Tools of the Zilberman lab for **bisulfite-sequencing (BS-seq) methylation analysis**.
+DZLab Tools is a collection of programs for bisulfite-sequencing (BS-seq) methylation
+analysis, developed in the Zilberman laboratory. This repository contains the original Perl
+tools, with minimal fixes, and two programs that do not require them:
 
-* **`dzmeth`**: from single-end bisulfite FASTQ files to per-cytosine methylation calls,
-  fixed-window and per-gene methylation, and TSS/TTS metagene profiles, in one command.
-  It computes what the original Perl workflow (`bs-seq.pl`, `window_gff.pl`,
-  `ends_analysis.pl`, ...) computes, 30 times faster and with 37 times less disk.
-* **`dzlab-tidy`**: safely removes the large intermediate files that the original
-  `bs-seq.pl` leaves behind.
-* The original Perl tools (with fixes) are still in this repository, but you do not need
-  them to analyse your data.
+* **`dzmeth`** takes single-end bisulfite FASTQ files to per-cytosine methylation counts,
+  fixed-window and per-gene methylation, and TSS/TTS metagene profiles. It uses the analytical
+  definitions of the original scripts (`bs-seq.pl`, `window_gff.pl`, `ends_analysis.pl`,
+  `average_ends_new.pl`) and is considerably faster; see the
+  [benchmarks](docs/modern/README.md#benchmarks) for the conditions.
+* **`dzlab-tidy`** removes the large intermediate files that `bs-seq.pl` leaves behind.
 
-You do **not** need to know the Perl tools. This page is the user guide.
-A hands-on walk-through with a small built-in data set is in
-[`docs/tutorial.md`](docs/tutorial.md).
+No knowledge of the Perl tools is needed. A tutorial with a small built-in data set is in
+[`docs/tutorial.md`](docs/tutorial.md); analytical definitions, compatibility with the Perl
+tools and benchmarks are in the [technical reference](docs/modern/README.md).
 
-**What it can and cannot do, in short**
+## Scope
 
 | | |
 |---|---|
@@ -31,12 +31,12 @@ Contents: [Installation](#installation) ·
 [Output formats](#output-formats) ·
 [Default parameters](#default-parameters) ·
 [Read lengths and limitations](#read-lengths-and-limitations) ·
-[How the metagene profile is calculated](#how-the-metagene-profile-is-calculated) ·
-[Windows and gene-level methylation](#how-windows-and-gene-level-methylation-are-calculated) ·
+[Metagene profiles](#gene-end-metagene-profiles) ·
 [Output safety](#output-directory-and-temporary-file-safety) ·
 [dzlab-tidy](#safe-cleanup-with-dzlab-tidy) ·
 [Tests](#tests) ·
-[Further documentation](#further-documentation)
+[Further documentation](#further-documentation) ·
+[Credits](#credits-and-acknowledgment)
 
 ---
 
@@ -158,7 +158,7 @@ cat results/calls/call_summary.tsv | head -8
 ```
 
 `results/calls/sites.tsv.gz` is the starting point of all later analyses. The first run
-also builds the bowtie index in `results/calls/index/` (a few minutes for a plant genome).
+also builds the bowtie index in `results/calls/index/` (about 2.4 min for the 120-Mb *Arabidopsis* genome).
 
 ### 2. Reusing a reference index
 
@@ -218,7 +218,7 @@ awk -F'\t' '/^#/ || $3=="gene"' examples/tutorial/annotation.gff > results/genes
 
 `dzmeth ends` calculates the profile at the 5' end (`--end 5`, the TSS) or the 3' end
 (`--end 3`, the TTS) of the genes. `--average` also writes the per-bin average used for plotting.
-[How it is calculated](#how-the-metagene-profile-is-calculated) is explained below.
+The calculation is summarised under [Metagene profiles](#gene-end-metagene-profiles).
 
 ```bash
 mkdir -p results/metagene
@@ -246,7 +246,7 @@ Rscript scripts/plot_metagene.R --out results/metagene/contexts_TSS_TTS.png \
 Useful options: `--distance 3000` (default 5000) and `--bin-width 50` (default 100) change the
 extent and resolution; `--stop-flag` and `--stop-distance` control how neighbouring genes limit a gene's region;
 `--genes LIST.txt` reports (and averages) only the listed gene identifiers (one per line) while the other genes
-still act as neighbours. **Always give `--context`**: without it the cytosines of all three contexts are pooled.
+still act as neighbours. Give `--context`; without it the cytosines of all three contexts are pooled.
 
 ### 6. Analysis starting from existing methylation data
 
@@ -346,7 +346,7 @@ See [Safe cleanup](#safe-cleanup-with-dzlab-tidy) below for its safety rules.
 **Methylation table** (for [analyses starting from existing data](#6-analysis-starting-from-existing-methylation-data)): see above.
 
 **bowtie index**: built by `dzmeth index` (or on first use). It is a bowtie 1 index of the reference
-with C converted to T, containing both strands. For the 120-Mb *Arabidopsis* genome it takes about 2.4 min and 0.5 GB.
+with C converted to T, containing both strands. For the 120-Mb *Arabidopsis* genome it took about 2.4 min and 0.5 GB.
 
 ## Output formats
 
@@ -399,15 +399,16 @@ All tables are tab-separated with a header line unless stated. Positions are 1-b
 
   The fragments should be unique in your genome, so very short fragments (below about
   25 nt) in a large genome produce many repeats that are discarded. Only the 76-nt
-  workflow has been validated against the original tools on a full genome; other lengths
-  run the same code but have only been tested on small data.
+  workflow has been compared with the original tools on a full genome (one *Arabidopsis*
+  data set, see the [technical reference](docs/modern/README.md#compatibility-with-the-perl-tools));
+  other lengths run the same code but were tested on the small tutorial data only.
 * **Single-end only.** Paired-end reads are not supported; analyse the first mate as single-end if you
   must, or use a paired-end tool.
 * **Directional libraries only** (`--norc`): reads from the complementary (CTOT/CTOB) strands of
   a non-directional library are not aligned.
 * **No random assignment of repeats.** A fragment with several equally good alignments is used
-  only if its partner fragment resolves it; otherwise it is discarded. (The original `bs-seq.pl`
-  can place such reads at random; `dzmeth` never does.) Methylation in highly repetitive regions is
+  only if its partner fragment resolves it; otherwise it is discarded. (By default the original
+  `bs-seq.pl` places such reads at random; `dzmeth` never does.) Methylation in highly repetitive regions is
   therefore under-represented.
 * Reads with a mismatch inside a fragment still align (up to `--mismatches`); a C that is
   a T because of a sequencing error counts as unmethylated. Cytosines whose read base is
@@ -417,91 +418,43 @@ All tables are tab-separated with a header line unless stated. Positions are 1-b
 
 ---
 
-## How the metagene profile is calculated
+## Gene-end (metagene) profiles
 
-`dzmeth ends` (and the `ends/` files of `dzmeth run`) follow the original `ends_analysis.pl` and
-`average_ends_new.pl`, with the same definitions. Everything below was checked against the
-original programs and with hand-made examples.
+`dzmeth ends` calculates, for every gene, the methylation in bins (default 100 bp) over
+5,000 bp on each side of the 5' end (`--end 5`, TSS) or the 3' end (`--end 3`, TTS). The
+`average` step then combines the genes bin by bin. The definitions are those of the
+original `ends_analysis.pl` and `average_ends_new.pl`. The formulas are given in the
+[technical reference](docs/modern/README.md#gene-end-profiles); the points that matter
+for interpreting a profile are:
 
-**1. Anchor and flanks.** For every gene the *anchor* is its 5' end (`--end 5`: the start of
-a `+` gene, the end of a `-` gene) or its 3' end (`--end 3`: the end of a `+` gene, the start of a `-` gene).
-The profile covers `--distance` bp (default 5,000) on each side of the anchor, so the maximum
-region is `[anchor − 5000, anchor + 5000]`, limited to positions ≥ 0.
+* **Orientation.** Cytosines of both strands are used, one context at a time. Bins run from
+  upstream to downstream in the direction of transcription, for `+` and `-` genes alike.
+* **Value of a gene in a bin.** The unweighted mean of `c/(c+t)` over the covered cytosines
+  of that gene in that bin. Each cytosine counts once, whatever its coverage. This differs
+  from the pooled `sum(c) / sum(c+t)` of the window and gene tables.
+* **Average across genes.** Every gene with a value in a bin counts equally. `numscores` is
+  the number of such genes and falls towards the edges of the profile.
+* **Missing values.** A bin without covered cytosines is `na` in the per-gene table and `NA`
+  with `numscores` 0 in the average. The plotting script hides bins with fewer than
+  `--min-genes` genes (default 5).
+* **Neighbouring genes (stop flags).** The region of a gene is limited by the neighbouring
+  genes in order of start position. With `--stop-flag 2` it is also limited by the other
+  end of the gene itself; flag 6 (default) stops `--stop-distance` (default 1,500 bp) before
+  that end; flag 0 uses no limit. Flag 6 does not make the 5' and 3' regions of a gene
+  disjoint: for genes of about 3,000 to 10,000 bp both regions include part of the gene
+  body, and a cytosine there contributes to both profiles.
+* **Short genes.** With flag 6, genes shorter than the stop distance have no data in the
+  bins next to their anchor. Use `--stop-flag 2` or a smaller `--stop-distance` to keep them
+  (see the [tutorial](docs/tutorial.md#short-and-overlapping-genes)).
+* **Overlapping genes.** Each cytosine is assigned to one gene only. Genes that start at the
+  same position on one sequence overwrite each other (the last record is kept).
 
-**2. Neighbouring genes limit the region (stop flags).** Genes on a sequence are sorted by
-start. Let *P* be the previous gene and *N* the next gene in that order, *S* = `--stop-distance`,
-*D* = `--distance`. The region of gene *G* is:
+The annotation must contain one record per gene (see
+[Input requirements](#input-requirements)).
 
-| stop flag | anchor at the left end of G (`+` gene 5', `-` gene 3') | anchor at the right end of G (`-` gene 5', `+` gene 3') |
-|---|---|---|
-| `0` | anchor ± D | anchor ± D |
-| `2` | `[max(P.end, anchor−D), min(G.end, N.start, anchor+D)]` | `[max(G.start, P.end, anchor−D), min(N.start, anchor+D)]` |
-| `6` (default) | `[max(P.end, anchor−D), min(G.end − S, N.start, anchor+D)]` | `[max(G.start + S, P.end, anchor−D), min(N.start, anchor+D)]` |
-
-In words: with flag 2 the region stops at the neighbouring genes and at the other end of the
-gene itself. Flag 6 additionally stops *S* bp **before** the other end of the gene, so
-that the 5' profile and the 3' profile of one gene do not use the same bases. Flag 0 takes no
-account of neighbours. A region whose start is after its end is dropped; the gene is then
-missing from that profile.
-
-**3. Strand orientation.** Cytosines of both strands are used, one context at a time. Bin 0 is
-placed so that profiles of `+` and `-` genes read **from upstream to downstream** in the
-direction of transcription: for the 5' end the bins run from outside the gene (negative) into the gene (positive); for the 3' end
-from inside the gene (negative) to outside the gene (positive). `-` genes are reversed
-before the output is written.
-
-**4. Bins.** There are `2 × int(D / bin-width)` bins (100 by default), numbered
-`−50 … 49`; the `average.tsv` files label each bin by its first position, `−5000, −4900, …, 4900`.
-For a `+` gene, a cytosine at `x` bp from the anchor (negative = upstream) falls into bin
-`int((x + 5000)/100) − 50`, i.e. bin 0 covers 0–99 bp from the anchor. Because the original program
-bins by genomic coordinate and then flips minus-strand genes, the anchor base itself is the first
-base of bin 0 for `+` genes but the last base of bin −1 for `-` genes. This is a 1-bp difference at a bin boundary
-(irrelevant for 100-bp bins, noticeable only with `--bin-width 1`).
-
-**5. Value of a gene in a bin.** The **unweighted mean of `c/(c+t)` over the cytosines of
-that gene in that bin**. Every covered cytosine counts once, whatever its coverage
-(a cytosine with 2 reads weighs as much as one with 200). This is a mean of per-site
-methylation levels, not the pooled `sum(c) / sum(c + t)` used for `loci` and `windows`.
-Each cytosine is assigned to at most one gene.
-
-**6. Missing values.** A bin without any covered cytosine is `na` in the gene's row. Genes
-without any covered cytosine in their region do not appear in the file; a gene can appear with
-only `na`. In `average.tsv` a bin is averaged over the genes that have a value there; `numscores`
-is that number of genes, and a bin with none is `NA` with `numscores` 0. **Always look at `numscores`:** it
-falls towards the edges of the profile because regions get shorter. The plotting script hides
-bins with fewer than `--min-genes` (default 5) genes.
-
-**7. Average across genes.** Each gene counts equally (a mean of gene means). `std` and `var` use
-the denominator *n − 1*, `ste = std/√n`; `25%`, `50%` and `75%` are the sorted values at
-positions `int(n/4)`, `int(n/2)` and `int(3n/4)` (no interpolation).
-
-**8. Short genes.** With the default flag 6 the region ends *S* = 1,500 bp before the other end of the gene. A
-gene shorter than that has a region that stops **before reaching its own anchor** (5' end of a `+` gene)
-or begins **after it** (5' end of a `-` gene), so the bins next to the anchor are `na` for that gene and only
-the more distant flank is used. In the tutorial data the 1,074-bp `gene01` (a `-` gene whose TSS is at 2,873) has a 5' region
-that starts at 3,300 and has data in 25 bins with flag 6, but in 40 bins with `--stop-flag 2`. The 450-bp `gene05` has a 5' region
-`chr1:12,920–14,003` that ends 1,051 bp before its TSS (15,054); with flag 6 it does not even appear in the CG 5' profile
-(its region lies inside that of its neighbour `gene04`, see 9) and with flag 2 it has data in 5 bins.
-Use `--stop-flag 2` (stop only at the gene's other end) or a smaller `--stop-distance` to include short genes.
-
-**9. Overlapping and nested genes.** Neighbours are defined by start order, not by overlap. A gene nested in another
-one therefore gets a region limited by its host as previous gene, and the host's region is cut at the nested gene's start.
-Regions that become empty are dropped (the tutorial's nested `gene03` and its host `gene02` are both missing from the 5'
-profile with flag 6, and present but truncated in the 3' profile). If two regions
-still overlap (for example two genes whose 5' ends face each other), a cytosine is assigned to just
-one of them (the one that the binary search over regions sorted by start finds first), so it is counted for one gene only. Genes that start at exactly the same
-position on one sequence overwrite each other (the last one in the file is kept).
-
-**10. Chromosome ends.** The left limit is clipped at position 0; the right limit is not clipped, but there
-are no cytosines beyond the end of the sequence, so those bins are `na`.
-
-## How windows and gene-level methylation are calculated
-
-* **Windows** (`dzmeth windows`, `run`): per sequence and context, windows start at 1, 1+step, 1+2·step, …
-  and cover `width` bp; the last window ends at the last covered cytosine. Cytosines of both strands are
-  pooled; `c` and `t` are summed. Methylation of a window is `sum(c) / sum(c + t)`, which weights each cytosine by its coverage.
-* **Genes** (`dzmeth loci`, `run --annotation`): the same sums over the whole `start–end` of each gene (all
-  ranges of a gene with several records; identical ranges once). Methylation = `c / (c + t)`.
+Windows and gene-level values are sums of `c` and `t` over the window or the gene, so
+they weight cytosines by coverage (technical reference:
+[windows and genes](docs/modern/README.md#windows-and-genes)).
 
 ## Output directory and temporary file safety
 
@@ -551,13 +504,17 @@ only need bowtie use the `DZMETH_BOWTIE` / `DZMETH_BOWTIE_BUILD` variables descr
 
 * [`docs/tutorial.md`](docs/tutorial.md): step-by-step tutorial with the example data and explained outputs.
 * [`examples/tutorial/`](examples/tutorial/): the tutorial data and the script that generates them.
-* [`docs/modern/README.md`](docs/modern/README.md): technical reference: how `dzmeth` is built, legacy and corrected modes,
-  the fixes made to the original Perl tools, benchmarks, storage.
-* The original, unchanged Perl code is on branch `master` and under the tag `upstream-8ea06f1`.
-* The forensic reconstruction of the published Zemach et al. 2013 data is on the separate branch
-  `validation/zemach2013`. It is not needed to use the software.
+* [`docs/modern/README.md`](docs/modern/README.md): technical reference with the analytical definitions,
+  legacy and corrected modes, fixes to the Perl tools, compatibility checks and benchmarks.
+* The original Perl code is unchanged on branch `master` and under the tag `upstream-8ea06f1`.
+* Branch `validation/zemach2013` holds a technical note on how a published data set
+  (Zemach et al. 2013, GSM1014124) was generated, with the scripts used. It is not needed to use the software.
 
-## Acknowledgment
+## Credits and acknowledgment
+
+DZLab Tools was written by Pedro Silva and Toshiro Nishimura, with contributions from Jonathan Graff,
+in the Zilberman laboratory (upstream repository: <https://github.com/pedros/dzlab-tools>). The fixes, `dzmeth`
+and `dzlab-tidy` in this repository build on that work.
 
 AI-assisted development tools, including Claude Code and ChatGPT, were used during implementation, testing,
 and validation.
