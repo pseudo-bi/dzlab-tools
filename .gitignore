@@ -6,3 +6,13 @@ __pycache__/
 /build/
 /csrc/*.o
 /python/dzmeth/bin/
+# never commit images, alignments, indexes or data sets
+*.sif
+*.ebwt
+*.fastq
+*.fastq.gz
+*.fq.gz
+*.eland3
+*.eland3.post
+/data/
+/results/

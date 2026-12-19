@@ -1,7 +1,9 @@
 """Shared pytest fixtures.
 
 Locations of the (read-only) validation assets are taken from the environment
-variable DZLAB_PROJECT_ROOT (default: /mnt/SG24TB_Data/dzlab-tools).  Tests that
+variable DZLAB_PROJECT_ROOT (default: the directory that contains this
+repository, laid out as <root>/repo, <root>/data, <root>/environments and
+<root>/results).  Tests that
 need assets which are not present are skipped, never failed silently.
 """
 import os
@@ -13,7 +15,7 @@ from pathlib import Path
 import pytest
 
 REPO = Path(__file__).resolve().parents[1]
-PROJECT = Path(os.environ.get("DZLAB_PROJECT_ROOT", "/mnt/SG24TB_Data/dzlab-tools"))
+PROJECT = Path(os.environ.get("DZLAB_PROJECT_ROOT", REPO.parent))
 LEGACY_SIF = PROJECT / "environments" / "legacy_v1.sif"
 UPSTREAM_REF = "upstream-8ea06f1"   # tag on 8ea06f1e46426708ee3ca29f5e786a3fcec0aca0
 
