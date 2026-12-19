@@ -132,8 +132,8 @@ For your own data, replace the three input files (and add `--read-size` if your 
 not 76 nt, see [Read lengths](#read-lengths-and-limitations)).
 `--threads` defaults to the number of CPU cores. `dzmeth run --help` lists all options.
 
-> `dzmeth` never replaces existing results. Running the same command again stops with a
-> message; choose a new `--out-dir` or add `--overwrite`.
+> By default `dzmeth` does not replace existing results. Running the same command again stops
+> with a message; choose a new `--out-dir` or add `--overwrite`.
 
 ---
 
