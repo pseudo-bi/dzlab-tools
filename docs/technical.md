@@ -3,7 +3,7 @@
 This document gives the analytical definitions, compatibility information and
 benchmarks for `dzmeth`. Installation and usage are described in the
 [main README](../README.md), and a worked example in the
-[tutorial](../tutorial.md).
+[tutorial](tutorial.md).
 
 The repository contains the original DZLab Tools Perl scripts with minimal fixes,
 and two additional tools:
