@@ -90,6 +90,13 @@ Outputs of `run`:
 | `run.json` | parameters, versions and stage timings |
 | `legacy_gff/` | (with `--legacy-gff`) the GFF files `bs-seq.pl` writes |
 
+## Output and temporary-file safety
+
+`dzmeth` refuses to replace existing result files unless `--overwrite` is given. Temporary files are written to a private
+`dzmeth-tmp-*` directory inside `--temp-dir` (default: the output directory), and only that directory is removed. An existing
+index is reused only if the SHA-256 of its reference (recorded in `<prefix>.dzmeth.json`) matches, and reads whose length differs
+from `--read-size` are rejected. These checks do not change any computed value. See the [main README](../../README.md).
+
 ## Method
 
 The method is the same as in the original workflow:
