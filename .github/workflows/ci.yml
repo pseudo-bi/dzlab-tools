@@ -1,0 +1,23 @@
+name: tests
+
+on:
+  push:
+    branches: [development]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: System packages
+        run: sudo apt-get update && sudo apt-get install -y bowtie pigz r-base-core
+      - uses: astral-sh/setup-uv@v5
+      - name: Build and install
+        run: |
+          make -C csrc
+          uv sync --frozen
+      - name: Tests (self-contained)
+        run: uv run pytest -q -rs
+      - name: Tutorial workflow
+        run: . .venv/bin/activate && python scripts/verify_documentation.py .

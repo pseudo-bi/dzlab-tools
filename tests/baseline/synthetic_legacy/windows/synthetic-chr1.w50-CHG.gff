@@ -1,0 +1,41 @@
+chr1	dzlab	window	1	50	.	.	.	.
+chr1	dzlab	window	51	100	.	.	.	.
+chr1	dzlab	window	101	150	.	.	.	.
+chr1	dzlab	window	151	200	.	.	.	.
+chr1	dzlab	window	201	250	.	.	.	.
+chr1	dzlab	window	251	300	.	.	.	.
+chr1	dzlab	window	301	350	.	.	.	.
+chr1	dzlab	window	351	400	.	.	.	.
+chr1	dzlab	window	401	450	.	.	.	.
+chr1	dzlab	window	451	500	.	.	.	.
+chr1	dzlab	window	501	550	0.5	.	.	c=2; n=2; t=2
+chr1	dzlab	window	551	600	0.5	.	.	c=1; n=1; t=1
+chr1	dzlab	window	601	650	.	.	.	.
+chr1	dzlab	window	651	700	.	.	.	.
+chr1	dzlab	window	701	750	.	.	.	.
+chr1	dzlab	window	751	800	.	.	.	.
+chr1	dzlab	window	801	850	.	.	.	.
+chr1	dzlab	window	851	900	.	.	.	.
+chr1	dzlab	window	901	950	.	.	.	.
+chr1	dzlab	window	951	1000	.	.	.	.
+chr1	dzlab	window	1001	1050	0.5	.	.	c=4; n=4; t=4
+chr1	dzlab	window	1051	1100	0.5	.	.	c=2; n=2; t=2
+chr1	dzlab	window	1101	1150	.	.	.	.
+chr1	dzlab	window	1151	1200	.	.	.	.
+chr1	dzlab	window	1201	1250	.	.	.	.
+chr1	dzlab	window	1251	1300	.	.	.	.
+chr1	dzlab	window	1301	1350	.	.	.	.
+chr1	dzlab	window	1351	1400	.	.	.	.
+chr1	dzlab	window	1401	1450	.	.	.	.
+chr1	dzlab	window	1451	1500	.	.	.	.
+chr1	dzlab	window	1501	1550	.	.	.	.
+chr1	dzlab	window	1551	1600	.	.	.	.
+chr1	dzlab	window	1601	1650	.	.	.	.
+chr1	dzlab	window	1651	1700	.	.	.	.
+chr1	dzlab	window	1701	1750	.	.	.	.
+chr1	dzlab	window	1751	1800	.	.	.	.
+chr1	dzlab	window	1801	1850	.	.	.	.
+chr1	dzlab	window	1851	1900	.	.	.	.
+chr1	dzlab	window	1901	1950	.	.	.	.
+chr1	dzlab	window	1951	2000	.	.	.	.
+chr1	dzlab	window	2001	2044	0.5	.	.	c=3; n=3; t=3
