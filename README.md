@@ -125,9 +125,11 @@ repository. Both groups are skipped when their prerequisites are absent, as desc
 
 ## License
 
-The Python and C code of `dzmeth` and `dzlab-tidy` is distributed under the GNU General Public
-License, version 3 or later ([`LICENSE`](LICENSE)). The Perl tools in `legacy/` keep the notices of
-the original files; see the [technical reference](docs/technical.md#licensing).
+The new implementation (`dzmeth`, `dzlab-tidy`, the C core, the tests and documentation added in this
+fork) is distributed under the GNU General Public License, version 3 or later ([`LICENSE`](LICENSE)).
+`LICENSE` does not relicense the historical Perl code in `legacy/`: those files keep their own copyright and
+licence notices, which are not uniform, and some have none. No licence is asserted here for files
+without a notice; see the [technical reference](docs/technical.md#licensing).
 
 ## Credits and acknowledgment
 

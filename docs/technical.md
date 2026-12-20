@@ -414,23 +414,26 @@ not reconstruct the published counts.
 
 ## Licensing
 
-The Python and C code of `dzmeth` and `dzlab-tidy` is declared as GPL-3.0-or-later in
-`pyproject.toml`; the licence text is in `LICENSE`. The Perl tools in `legacy/` carry the notices
-of their original files, which differ:
+**New implementation.** `dzmeth`, `dzlab-tidy`, the C core, the tests and the documentation added in this fork are
+declared as GPL-3.0-or-later in `pyproject.toml`; the licence text is in `LICENSE`.
+
+**Historical Perl components** (`legacy/`, and the tag `upstream-8ea06f1`). `LICENSE` is not applied to them. Their
+copyright notices, which name Pedro Silva and, for some files, Toshiro Nishimura, are unchanged. The licence information
+that the files themselves provide is:
 
 * 71 scripts and modules state GNU GPL version 3 or (at the user's option) any later version.
-* `legacy/DZLab-Tools/README` and `lib/DZLab/Tools.pm` state version 2 or any later version,
-  whereas `legacy/DZLab-Tools/Build.PL` specifies `gpl3`. Both are compatible with
-  distribution of the combined work under version 3 or later.
-* 61 scripts and modules contain no licence notice (the four tools that `dzmeth` reimplements,
-  `bs-seq.pl`, `window_gff.pl`, `ends_analysis.pl` and `average_ends_new.pl`, are not among them). Copyright notices name Pedro Silva, and for some files Toshiro
-  Nishimura. The repository does not establish a licence for these files beyond the
-  statements above, and their original authors have not been asked. This should be resolved
-  with the authors or the laboratory before the code is relicensed or redistributed
-  separately from this repository.
-* The submodule `legacy/System-Wrapper` points to a server that is no longer reachable and is
-  not included.
+* `legacy/DZLab-Tools/README` and `lib/DZLab/Tools.pm` state version 2 or any later version, whereas
+  `legacy/DZLab-Tools/Build.PL` specifies `gpl3`.
+* 61 scripts and modules contain no licence notice (the four tools that `dzmeth` reimplements, `bs-seq.pl`,
+  `window_gff.pl`, `ends_analysis.pl` and `average_ends_new.pl`, are not among them). No licence for these files is
+  established by the repository, and their authors have not been asked. This needs to be settled with the authors or the
+  laboratory before these files are redistributed separately from this repository.
 
-The Apptainer image contains only `dzmeth`, `dzlab-tidy`, the tutorial data and Debian's
-`bowtie` and `pigz` packages, which keep their own licences (see `/usr/share/doc/*/copyright` in
-the image); it contains none of the Perl tools.
+**Submodule.** `legacy/System-Wrapper` is a historical dependency of a few Perl scripts (for example
+`run_parent_imprinting.pl`). Its server (`git://dzlab.pmb.berkeley.edu`) no longer exists, so the directory is
+empty and the entry in `.gitmodules` is kept unchanged as a record. An ordinary `git clone` does not fetch it
+(do not use `--recursive`), and neither installation of `dzmeth` and `dzlab-tidy` nor the documented workflows and the tests
+need it.
+
+**Image.** The Apptainer image contains only `dzmeth`, `dzlab-tidy`, the tutorial data and Debian's `bowtie` and `pigz`
+packages, which keep their own licences (see `/usr/share/doc/*/copyright` in the image); it contains none of the Perl tools.
