@@ -20,10 +20,11 @@ In `tables/experiments.tsv`, `$DZLAB_PROJECT` stands for the project directory u
 |---|---|
 | reads SRR578936 and SRR578937 (GEO sample GSM1014124, experiment SRX190991, single-end 76 nt) | European Nucleotide Archive, `https://ftp.sra.ebi.ac.uk/vol1/fastq/SRR578/SRR578936/SRR578936.fastq.gz` and the same for `SRR578937`; MD5 sums as in the archive's `fastq_md5` field (`a7e41986…`, `3bc42449…`) |
 | published files `GSM1014124_wt_roots_bs-seq_{CG,CHG,CHH}_single-c.gff.gz` | GEO, `https://ftp.ncbi.nlm.nih.gov/geo/samples/GSM1014nnn/GSM1014124/suppl/` |
-| TAIR8 chromosomes, `chrC.fas`, `chrM.fas` and `TAIR8_GFF3_genes_transposons.gff` | the 2008 TAIR8 release from The Arabidopsis Information Resource; the files are not downloaded by the script and their location on the TAIR server could not be checked, so they are identified by SHA-256 |
+| TAIR8 chromosomes 1–5 and gene/transposon annotation | The Arabidopsis Information Resource, `https://www.arabidopsis.org/api/download-files/download?filePath=Genes/TAIR8_genome_release/tair8.at.chromosomes.fas` and `...filePath=Genes/TAIR8_genome_release/tair8_gff3/TAIR8_GFF3_genes_transposons.gff`; downloaded by the script and identical to the files used (SHA-256 in the script) |
+| `chrC.fas`, `chrM.fas` of the 2008 TAIR8 archive | TAIR; no download location could be verified, so the script requires them in the source directory and checks their SHA-256 (`52f49bef…`, `b10b93e5…`) |
 
-[`prepare_inputs.sh`](prepare_inputs.sh) takes the directory with the TAIR8 files, downloads and checks the reads and published
-files, and writes the files the scripts use: the legacy read file (both runs concatenated, reads renamed
+[`prepare_inputs.sh`](prepare_inputs.sh) takes the directory for the TAIR8 files, downloads and checks the reads, the published
+files and the two TAIR8 files above, and writes the files the scripts use: the legacy read file (both runs concatenated, reads renamed
 `@SRRxxxxxx_NNNNNNNNN/1`), `TAIR8_chr.fa`, `TAIR8_chr_CM.fa` (with chrC and chrM) and the gene and transposon GFFs. It
 verifies every input and output by SHA-256 and was tested by regenerating the files used for the analysis. The bowtie
 indexes are built by the scripts below. The legacy image is built with

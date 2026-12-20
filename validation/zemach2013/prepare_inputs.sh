@@ -3,8 +3,10 @@
 #
 #   prepare_inputs.sh TAIR8_SOURCE_DIR [DATA_DIR]
 #
-# DATA_DIR defaults to $DZLAB_PROJECT/data (see README.md). TAIR8_SOURCE_DIR must hold the files of the
-# 2008 TAIR8 release that are listed in SOURCE_SHA256 below; they are not downloaded by this script.
+# DATA_DIR defaults to $DZLAB_PROJECT/data (see README.md). TAIR8_SOURCE_DIR receives
+# tair8.at.chromosomes.fas and TAIR8_GFF3_genes_transposons.gff, which are downloaded from TAIR if absent.
+# It must already hold chrC.fas and chrM.fas of the 2008 TAIR8 archive: no download location for them could be
+# verified, so they are identified by SHA-256 only.
 # Reads and published files are downloaded (existing files with the right checksum are kept).
 # All inputs and outputs are checked against the SHA-256 sums stored in this script.
 set -euo pipefail
@@ -15,6 +17,11 @@ R=$DATA/reference
 mkdir -p "$W/published" "$R/TAIR8" "$R/TAIR8_with_organelles"
 
 # --- TAIR8 source files (2008 release) ---
+mkdir -p "$SRC"
+T='https://www.arabidopsis.org/api/download-files/download?filePath=Genes/TAIR8_genome_release'
+[ -f "$SRC/tair8.at.chromosomes.fas" ] || curl -fL -o "$SRC/tair8.at.chromosomes.fas" "$T/tair8.at.chromosomes.fas"
+[ -f "$SRC/TAIR8_GFF3_genes_transposons.gff" ] || curl -fL -o "$SRC/TAIR8_GFF3_genes_transposons.gff" "$T/tair8_gff3/TAIR8_GFF3_genes_transposons.gff"
+for f in chrC.fas chrM.fas; do [ -f "$SRC/$f" ] || { echo "missing $SRC/$f (TAIR8 archive, see README.md)" >&2; exit 1; }; done
 ( cd "$SRC" && sha256sum -c - <<'SUMS'
 393908ba5092031187e86d6da9ca7f3b241cb52f38500dfb0bb049b3a26219fd  tair8.at.chromosomes.fas
 b26d5a2817cd2c49b54d78ddd3de873112b5a2f15c61e61859188a4c3fcdc116  TAIR8_GFF3_genes_transposons.gff
