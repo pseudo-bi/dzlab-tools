@@ -30,6 +30,109 @@ neither setting is reproduced by `dzmeth`, with or without `--legacy`. The
 documented usage example of `bs-seq.pl` (`-rnd 0 -mh 10`) is reproduced by
 `--legacy` (see [Compatibility](#compatibility-with-the-perl-tools)).
 
+## Inputs, outputs and parameters
+
+### Input requirements
+
+**Reads (FASTQ)**
+* Single-end, standard four-line FASTQ records, plain or `.gz`; several files can be given.
+* All reads must have **exactly the same length** (default 76 nt, option `--read-size`).
+  `dzmeth` stops with an error naming the first read of a different length. Trim adapters and
+  filter or trim reads to one length beforehand.
+* Directional library: reads come from the C-to-T converted top or bottom strand, as in standard
+  Illumina bisulfite protocols. Base qualities are ignored. Read names may be anything
+  (the old Perl tools require a `/1` suffix; `dzmeth` does not).
+
+**Reference (FASTA)**
+* Every sequence you want to analyse, including organelle genomes if you want to see their
+  methylation, and an unmethylated spike-in (for instance lambda or chloroplast) if you want
+  to measure the conversion rate.
+* Unique sequence names (the first word of the header line). Names are matched to the
+  annotation without regard to case.
+* Upper and lower case sequence are both fine.
+
+**Annotation (GFF), only for gene-level analyses**
+* Tab-separated, nine columns, 1-based inclusive coordinates, strand `+` or `-`.
+* The identifier is read from the attribute `ID=` (change with `--tag`).
+* `loci` uses every line (or only `--feature` lines); `ends` and `run --annotation` use
+  **every line of the file**, so give them a file that contains one record per gene. Genes
+  with the same start on one sequence overwrite each other in `ends`; the later record wins.
+
+**Methylation table** (for [analyses starting from existing data](tutorial.md#analysis-starting-from-existing-methylation-data)): see [the tutorial](tutorial.md#analysis-starting-from-existing-methylation-data).
+
+**bowtie index**: built by `dzmeth index` (or on first use). It is a bowtie 1 index of the reference
+with C converted to T, containing both strands. For the 120-Mb *Arabidopsis* genome it took about 2.4 min and 0.5 GB.
+
+### Output formats
+
+All tables are tab-separated with a header line unless stated. Positions are 1-based.
+
+| file | columns / content |
+|---|---|
+| `sites.tsv.gz` | `chrom pos strand context c t`, one row for every cytosine (on either strand) with at least one informative read. `strand` is `+` or `-` (the strand of the cytosine); `context` is `CG`, `CHG` or `CHH`; `c` = reads showing C (methylated), `t` = reads showing T (unmethylated). The methylation level is `c/(c+t)` and is not stored. |
+| `windows_w<W>.tsv.gz` | `chrom start end context n c t` for windows that contain data. `n` = cytosines with data in the window, `c`, `t` = summed counts. The last window of a sequence ends at its last covered cytosine. |
+| `loci/loci_<CTX>.tsv` | `chrom id start end context n c t` (`dzmeth loci` without `--context` pools all contexts and has no `context` column). `n` = cytosines with data in the gene; gene methylation is `c/(c+t)`. Genes without data are omitted. |
+| `ends/<CTX>_5.ends.tsv`, `<CTX>_3.ends.tsv` | no header; one row per gene: gene `ID`, then one value per bin (100 bins by default): mean methylation of the cytosines in that bin of that gene, or `na`. Bins run from upstream to downstream. |
+| `ends/<CTX>_5.average.tsv`, `<CTX>_3.average.tsv` | `bin mean std var ste numscores 25% 50% 75%`, one row per bin: statistics over the genes that have a value in that bin; `bin` is the start of the bin in bp relative to the gene end; `NA` and `numscores` = 0 for bins without data. These are the files to plot. |
+| `call_summary.tsv` | alignment and calling counts (reads, unique/repeated/unaligned fragments by mismatch count, calls) |
+| `bowtie_summary.tsv` | bowtie's own counts for the left and right fragments |
+| `run.json`, `dzmeth.log` | parameters, versions, timings; log |
+| legacy GFF (optional) | see [tutorial](tutorial.md#legacy-gff-export) |
+
+### Default parameters
+
+| option | default | meaning |
+|---|---|---|
+| `--read-size` | 76 | length of every read |
+| `--left-splice` / `--right-splice` | `1 45` / `46 76` | the two read fragments that are aligned separately (1-based, inclusive) |
+| `--mismatches` | 2 | mismatches allowed per fragment (bowtie `-v`) |
+| `--max-hits` | 10 | fragments with more than this many equally good alignments are discarded as repeats |
+| `--library-size` | 0 | extra distance tolerated between the two fragments of one read |
+| `--trust-dash-2` | off | also keep the right fragment when the left one does not align |
+| `--threads` | all cores | |
+| `--window` (`run`), `--width` (`windows`) | 50 / 50 | window size in bp; `--step` defaults to the width |
+| `--bin-width` | 100 | metagene bin size in bp |
+| `--distance` | 5000 | metagene extent on each side of the gene end |
+| `--stop-flag` | 6 | how neighbouring genes limit the region (0, 2 or 6) |
+| `--stop-distance` | 1500 | used by stop flag 6 |
+| `--tag` | `ID` | attribute that identifies a gene |
+| `--temp-dir` | the output directory | where temporary files go (see [safety](#output-and-temporary-file-safety)) |
+
+### Read lengths and limitations
+
+* Reads are split into a left and a right fragment which are aligned independently with
+  bowtie 1 (`-v 2 --best --strata -k 10 -m 10 --norc`). The default 76 nt reads use bases
+  1–45 and 46–76. For other lengths set all three options. Examples that were run on the
+  tutorial genome:
+
+  | read length | options |
+  |---|---|
+  | 50 | `--read-size 50 --left-splice 1 30 --right-splice 31 50` |
+  | 76 (default) | none |
+  | 100 | `--read-size 100 --left-splice 1 60 --right-splice 61 100` |
+  | 150 | `--read-size 150 --left-splice 1 75 --right-splice 76 150` |
+
+  The fragments should be unique in your genome, so very short fragments (below about
+  25 nt) in a large genome produce many repeats that are discarded. Only the 76-nt
+  workflow has been compared with the original tools on a full genome (one *Arabidopsis*
+  data set, see the [compatibility](#compatibility-with-the-perl-tools));
+  other lengths run the same code but were tested on the small tutorial data only.
+* **Single-end only.** Paired-end reads are not supported; analyse the first mate as single-end if you
+  must, or use a paired-end tool.
+* **Directional libraries only** (`--norc`): reads from the complementary (CTOT/CTOB) strands of
+  a non-directional library are not aligned.
+* **No random assignment of repeats.** A fragment with several equally good alignments is used
+  only if its partner fragment resolves it; otherwise it is discarded. (By default the original
+  `bs-seq.pl` places such reads at random; `dzmeth` never does.) Methylation in highly repetitive regions is
+  therefore under-represented.
+* Reads with a mismatch inside a fragment still align (up to `--mismatches`); a C that is
+  a T because of a sequencing error counts as unmethylated. Cytosines whose read base is
+  neither C nor T are not counted.
+* Duplicate reads are not removed; do this beforehand if your protocol requires it.
+* Positions without a covering read are absent from `sites.tsv.gz`, not zero.
+
+---
+
 ## Alignment and calling
 
 * The two fragments of each read (`--left-splice 1 45`, `--right-splice 46 76` for
@@ -73,6 +176,8 @@ of a `+` gene, the end of a `−` gene) or the 3' end (`--end 3`: the end of a `
 gene, the start of a `−` gene). The region considered is at most
 [anchor − *D*, anchor + *D*], with *D* = `--distance` (default 5,000) and the lower
 limit clipped at 0.
+
+**Orientation and strands.** Cytosines of both strands are used, one context at a time. Bins run from upstream to downstream in the direction of transcription, for `+` and `−` genes alike.
 
 **Neighbouring genes and stop flags.** Genes of a sequence are sorted by start.
 For a gene *G*, let *P* be the preceding and *N* the following gene in that order,
@@ -242,43 +347,90 @@ sampled every 2 s, including temporary files.
 
 ## dzlab-tidy
 
-```sh
-dzlab-tidy results/run1                 # dry run: lists what would be removed and why
-dzlab-tidy results/run1 --delete        # asks for confirmation; --yes to skip it
+```text
+dzlab-tidy DIRECTORY                      # dry run (default)
+dzlab-tidy DIRECTORY --delete             # delete after confirmation (--yes skips the question)
 ```
 
-* It removes only recognised intermediates of a complete `bs-seq.pl` run. A
-  complete run has the log, a single-c file and `.freq` file for every sequence,
-  a `.merged` file for every sequence and context, and window files. The alignment
-  GFF is removed only with `--include-alignment-gff`.
-* It refuses incomplete, ambiguous or unrecognised directories, and directories
-  with files modified in the last `--min-age` minutes (default 60).
-* It never follows symbolic links, and it skips files replaced during the run.
-* Each deletion is recorded in `TIDY_LOG.tsv`. Running it again is safe.
+* It handles directories written by `bs-seq.pl` only, and removes only recognised intermediates: the converted and
+  aligned read files, the per-chromosome alignment GFFs and the per-context split of the single-cytosine files.
+  The final results (`single-c/*.gff`, `.freq`, `.merged`, `windows/`, the log, the all-alignment table) are kept;
+  `--include-alignment-gff` also removes the whole-genome alignment file.
+* It refuses to act on incomplete, ambiguous or unrecognised directories, and on directories in which a file was modified in the last
+  `--min-age` minutes (default 60, so a run that is still going is never touched; use `--min-age 0` for a run you know has finished).
+* It never follows symbolic links, never touches files it does not recognise (including your FASTQ files and the reference), skips files
+  replaced during the run, and records every deletion in `TIDY_LOG.tsv`. Running it again is safe.
+* `bs-seq.pl` also writes the converted reference (`*.c2t`, `*.rc`, `*.ebwt`) next to the reference FASTA; `dzlab-tidy` does not remove
+  those.
 
 ## Output and temporary-file safety
 
-`dzmeth` refuses to replace existing result files unless `--overwrite` is given.
-Temporary files are written to a private `dzmeth-tmp-*` directory inside
-`--temp-dir` (default: the output directory), and only that directory is removed.
-An existing index is reused only if the SHA-256 of its reference, recorded in
-`<prefix>.dzmeth.json`, matches. Reads whose length differs from `--read-size` are
-rejected. None of these checks changes a computed value.
+* **Results are never replaced silently.** `dzmeth call`, `run`, `windows`, `loci`, `ends`, `average`, `export-gff`, `index`
+  and `scripts/plot_metagene.R` stop before doing any work if one of the files they would write already exists, and
+  tell you which. `--overwrite` (for the R script: delete the file yourself) replaces files of the same name and
+  never removes anything else. In a populated `--out-dir` that is not yet used by `dzmeth`, other files are left alone.
+* **Temporary files** (the compressed bowtie output, about 0.7 GB for 40 million reads) are written
+  to a private directory `dzmeth-tmp-XXXXXXXX` created inside `--temp-dir` (default: the output directory). Only that
+  directory is removed, also if the run fails; `--temp-dir` may therefore point to a directory that holds other files. With
+  `--keep-temp` it is kept and its path is logged. Put `--temp-dir` on fast local storage for big runs.
+* An existing **index** is reused only if it was built from the same reference file (checked by SHA-256);
+  otherwise `dzmeth` stops. Indexes built by other programs (for instance `bs-seq.pl`'s) have no such record; a warning is printed.
+* The read length is checked, and a warning is printed if the annotation's sequence names do not occur in the data.
+None of these checks changes a computed value.
 
 ## Tests
 
 ```sh
-pytest -m "not slow"     # unit, edge-case, legacy-tool, synthetic, tidy and tutorial tests
-pytest                   # also the real-data and publication checks, when their data are present
+uv run pytest                 # all tests whose prerequisites are present
+uv run pytest -m "not slow"   # without the real-data checks
 ```
 
-Tests marked `legacy` need `environments/legacy_v1.sif`. Tests that need data that
-are not in the repository (the container image, the TAIR8 reference, the SRA reads
-and the published GEO files) are skipped when it is absent. Their location is taken
-from `DZLAB_PROJECT_ROOT`; the default is the directory that contains the repository,
-with `data/`, `environments/` and `results/` beside it. The expected checksums are
-in `tests/baseline/validation_assets.sha256`.
+The tests fall into three groups.
+
+* **Self-contained** (no marker): they need this repository, the compiled core, the locked
+  Python environment and bowtie 1, either on the `PATH` or named by `DZMETH_BOWTIE` and
+  `DZMETH_BOWTIE_BUILD`. The synthetic data set is regenerated by
+  `tests/generate_synthetic_bsseq_v1.py`, the tutorial data are in `examples/tutorial/`, and the
+  documented commands of the README and tutorial are run by `scripts/verify_documentation.py`.
+  Without bowtie these tests fail; they are not skipped.
+* **`legacy`**: comparisons with the original Perl tools, which run inside the Apptainer image
+  `environments/legacy_v1.sif` (or the file named by `DZLAB_LEGACY_SIF`). Build it with
+  `apptainer build environments/legacy_v1.sif environments/legacy_v1.def`. The originals are
+  exported from the tag `upstream-8ea06f1` (commit 8ea06f1e46426708ee3ca29f5e786a3fcec0aca0),
+  which must be fetched with the repository (`git fetch --tags`); the patched tools are
+  taken from `legacy/`. The stored outputs of the original pipeline on the synthetic data are in
+  `tests/baseline/synthetic_legacy/`. These tests are skipped when the image is absent.
+* **`realdata`**: checks on the *Arabidopsis* data sets of the compatibility study (the TAIR8
+  reference, the SRA reads and the published GEO files). These data are not in the repository.
+  They are located through `DZLAB_PROJECT_ROOT` (default: the directory that contains the
+  repository, with `data/`, `environments/` and `results/` beside it), and the tests are
+  skipped when they are absent. The expected checksums are in
+  `tests/baseline/validation_assets.sha256`. Accessions and preparation steps are described on
+  the `validation/zemach2013` branch.
 
 `validation/zemach2013/fig6d.py` compares gene-end profiles computed by `dzmeth` with
 profiles computed from published files. It checks the analysis steps only and does
 not reconstruct the published counts.
+
+## Licensing
+
+The Python and C code of `dzmeth` and `dzlab-tidy` is declared as GPL-3.0-or-later in
+`pyproject.toml`; the licence text is in `LICENSE`. The Perl tools in `legacy/` carry the notices
+of their original files, which differ:
+
+* 71 scripts and modules state GNU GPL version 3 or (at the user's option) any later version.
+* `legacy/DZLab-Tools/README` and `lib/DZLab/Tools.pm` state version 2 or any later version,
+  whereas `legacy/DZLab-Tools/Build.PL` specifies `gpl3`. Both are compatible with
+  distribution of the combined work under version 3 or later.
+* 61 scripts and modules contain no licence notice (the four tools that `dzmeth` reimplements,
+  `bs-seq.pl`, `window_gff.pl`, `ends_analysis.pl` and `average_ends_new.pl`, are not among them). Copyright notices name Pedro Silva, and for some files Toshiro
+  Nishimura. The repository does not establish a licence for these files beyond the
+  statements above, and their original authors have not been asked. This should be resolved
+  with the authors or the laboratory before the code is relicensed or redistributed
+  separately from this repository.
+* The submodule `legacy/System-Wrapper` points to a server that is no longer reachable and is
+  not included.
+
+The Apptainer image contains only `dzmeth`, `dzlab-tidy`, the tutorial data and Debian's
+`bowtie` and `pigz` packages, which keep their own licences (see `/usr/share/doc/*/copyright` in
+the image); it contains none of the Perl tools.

@@ -1,0 +1,47 @@
+================================================================================
+results/legacy/synthetic_v1/reads.fastq_1-45.eland3.post
+================================================================================
+No. total reads:	8
+No. non-matched reads:	
+No. 0-mm matched reads:	8
+No. 1-mm matched reads:	
+No. 2-mm matched reads:	
+No. matched reads:	8
+No. repeat reads:	
+Ratio of matched reads in total reads:	1
+Ratio of 0-mm reads in total reads:	1
+Ratio of 0-mm reads in matched reads:	1
+Ratio of non-matched reads in total reads:	0
+Ratio of repeats reads in total reads:	0
+================================================================================
+================================================================================
+results/legacy/synthetic_v1/reads.fastq_46-76.eland3.post
+================================================================================
+No. total reads:	8
+No. non-matched reads:	
+No. 0-mm matched reads:	8
+No. 2-mm matched reads:	
+No. 2-mm matched reads:	
+No. matched reads:	8
+No. repeat reads:	
+Ratio of matched reads in total reads:	1
+Ratio of 0-mm reads in total reads:	1
+Ratio of 0-mm reads in matched reads:	1
+Ratio of non-matched reads in total reads:	0
+Ratio of repeats reads in total reads:	0
+================================================================================
+================================================================================
+results/legacy/synthetic_v1/synthetic.gff
+================================================================================
+No. total reads:	16
+No. non-matched reads:	
+No. matched reads:	16
+No. preserved unique reads:	16
+No. repeat reads:	
+No. resolved repeats:	
+Ratio of preserved unique reads in total matched reads:	1
+Ratio of matched reads in total reads:	1
+Ratio of non-matched reads in total reads:	0
+Ratio of repeat reads in total reads:	0
+Ratio of resolved repeats in matched reads:	0
+================================================================================

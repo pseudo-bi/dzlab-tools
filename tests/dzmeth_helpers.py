@@ -2,6 +2,7 @@
 import gzip
 import os
 import random
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -16,10 +17,16 @@ def revcomp(s):
 
 
 def bowtie_env():
-    """Environment in which dzmeth finds bowtie (inside the legacy image) and dzmeth-bscall."""
+    """Environment in which dzmeth finds bowtie 1 and dzmeth-bscall.
+
+    DZMETH_BOWTIE and DZMETH_BOWTIE_BUILD take precedence, then bowtie on the PATH,
+    then the bowtie in the legacy image.  Without any of them the test fails.
+    """
     env = dict(os.environ)
-    if "DZMETH_BOWTIE" not in env:
-        binds = f"--bind {PROJECT}:{PROJECT} --bind /tmp:/tmp"
+    if "DZMETH_BOWTIE" not in env and shutil.which("bowtie") is None:
+        if not have_apptainer():
+            raise AssertionError("bowtie 1 not found: install it, or set DZMETH_BOWTIE and DZMETH_BOWTIE_BUILD")
+        binds = " ".join(f"--bind {b}:{b}" for b in (PROJECT, REPO, "/tmp") if Path(b).exists())
         env["DZMETH_BOWTIE"] = f"apptainer exec {binds} {LEGACY_SIF} bowtie"
         env["DZMETH_BOWTIE_BUILD"] = f"apptainer exec {binds} {LEGACY_SIF} bowtie-build"
     return env

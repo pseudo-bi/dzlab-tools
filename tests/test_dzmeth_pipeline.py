@@ -1,7 +1,7 @@
 """End-to-end tests of the dzmeth alignment/calling pipeline.
 
-Requires the legacy Apptainer image (it provides bowtie 1.3.1 and the original
-Perl tools used as references).
+Needs bowtie 1.  Tests that compare with the original Perl tools use the legacy
+Apptainer image and are skipped without it.
 """
 import gzip
 import shutil
@@ -13,10 +13,7 @@ from conftest import SYNTH_DATA, SYNTH_LEGACY, run_legacy, need, have_apptainer
 from legacy_io import read_single_c, read_expected_tsv
 from dzmeth_helpers import dzmeth, make_bisulfite_dataset, read_sites_tsv
 
-pytestmark = pytest.mark.legacy
-
-if not have_apptainer():
-    pytest.skip("legacy Apptainer image (bowtie) not available", allow_module_level=True)
+needs_legacy = pytest.mark.skipif(not have_apptainer(), reason="legacy Apptainer image not available")
 
 
 def run_dzmeth(out, reference, reads, *extra):
@@ -39,6 +36,8 @@ def test_synthetic_corrected_reproduces_all_76_expected_sites(tmp_path):
     assert got == expected
 
 
+@needs_legacy
+@pytest.mark.legacy
 def test_synthetic_legacy_reproduces_historical_72_sites(tmp_path):
     hist = informative(read_single_c(need(SYNTH_LEGACY / "single-c" / "synthetic-chr1.single-c.gff")))
     got = run_dzmeth(tmp_path / "out", SYNTH_DATA / "reference.fa", [SYNTH_DATA / "reads.fastq"], "--legacy")
@@ -56,6 +55,8 @@ def test_gzip_and_multiple_fastq_inputs(tmp_path):
     assert got == read_expected_tsv(SYNTH_DATA / "expected_single_c.tsv")
 
 
+@needs_legacy
+@pytest.mark.legacy
 def test_synthetic_windows_match_legacy_pipeline(tmp_path):
     out = tmp_path / "out"
     run_dzmeth(out, SYNTH_DATA / "reference.fa", [SYNTH_DATA / "reads.fastq"], "--legacy", "--legacy-gff",
@@ -109,6 +110,8 @@ def legacy_bsseq(tree, root, reference, reads):
     return informative(sites), gff
 
 
+@needs_legacy
+@pytest.mark.legacy
 @pytest.mark.parametrize("seed", [1, 2, 3])
 def test_random_genome_matches_original_pipeline(upstream_tree, working_tree, tmp_path, seed):
     ref, reads = make_bisulfite_dataset(tmp_path / "data", seed=seed, nreads=800)
