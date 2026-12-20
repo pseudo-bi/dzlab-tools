@@ -133,8 +133,7 @@ without a notice; see the [technical reference](docs/technical.md#licensing).
 
 ## Credits and acknowledgment
 
-DZLab Tools was written by Pedro Silva and Toshiro Nishimura, with contributions from Jonathan Graff,
-in the Zilberman laboratory. The fixes, `dzmeth` and `dzlab-tidy` in this repository build on that work.
+DZLab Tools was written by Pedro Silva and Toshiro Nishimura, with contributions from Jonathan Graff, in the Zilberman laboratory. This fork was developed and is maintained by Tasuku Ito, building on their original work with fixes to the legacy tools and the introduction of dzmeth and dzlab-tidy.
 
 AI-assisted development tools, including Claude Code and ChatGPT, were used during implementation, testing,
 and validation.
