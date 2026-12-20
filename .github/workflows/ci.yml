@@ -18,6 +18,6 @@ jobs:
           make -C csrc
           uv sync --frozen
       - name: Tests (self-contained)
-        run: uv run pytest -q -rs
+        run: uv run --frozen pytest -q -rs
       - name: Tutorial workflow
         run: . .venv/bin/activate && python scripts/verify_documentation.py .
