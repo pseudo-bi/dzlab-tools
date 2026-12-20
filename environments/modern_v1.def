@@ -2,9 +2,15 @@ Bootstrap: docker
 From: debian:bookworm
 
 # dzmeth runtime: bowtie 1 (same Debian package as legacy_v1), pigz, the
-# compiled core and the Python package with locked dependencies (uv.lock).
+# compiled core and the Python package with locked dependencies (uv.lock),
+# the tutorial data and the plotting script (R is not included).
 # Build from the repository root:
-#   apptainer build modern_v1.sif environments/modern_v1.def
+#   apptainer build --build-arg COMMIT=$(git rev-parse HEAD) \
+#       dzlab-tools_v0.1.0_linux-x86_64.sif environments/modern_v1.def
+
+%arguments
+    VERSION=0.1.0
+    COMMIT=unknown
 
 %files
     pyproject.toml /opt/dzmeth/pyproject.toml
@@ -13,6 +19,9 @@ From: debian:bookworm
     python /opt/dzmeth/python
     csrc /opt/dzmeth/csrc
     README.md /opt/dzmeth/README.md
+    LICENSE /opt/dzmeth/LICENSE
+    examples/tutorial /opt/dzmeth/examples/tutorial
+    scripts/plot_metagene.R /opt/dzmeth/scripts/plot_metagene.R
     docs/technical.md /opt/dzmeth/docs/technical.md
 
 %post
@@ -32,6 +41,13 @@ From: debian:bookworm
 %environment
     export LC_ALL=C
     export PATH=/opt/dzmeth/.venv/bin:/opt/dzmeth/build:$PATH
+
+%labels
+    org.opencontainers.image.title dzlab-tools
+    org.opencontainers.image.version {{ VERSION }}
+    org.opencontainers.image.revision {{ COMMIT }}
+    org.opencontainers.image.source https://github.com/pseudo-bi/dzlab-tools
+    org.opencontainers.image.licenses GPL-3.0-or-later
 
 %runscript
     exec dzmeth "$@"

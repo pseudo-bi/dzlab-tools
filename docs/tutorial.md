@@ -4,11 +4,29 @@ This tutorial takes you through a complete analysis with the data in
 [`examples/tutorial/`](../examples/tutorial/). Nothing needs to be downloaded, the whole
 tutorial runs in under a minute, and you can compare the result with the methylation that was simulated.
 
-Do the installation in the [README](../README.md#installation) first, then work from the
+Install the software as described in the [README](../README.md#installation), then work from the
 repository directory with the environment active (`source .venv/bin/activate`). If bowtie is not on
-your `PATH`, set `DZMETH_BOWTIE` and `DZMETH_BOWTIE_BUILD` as described there.
+your `PATH`, set `DZMETH_BOWTIE` and `DZMETH_BOWTIE_BUILD` (see [Apptainer](../README.md#apptainer-image)).
 All results go to `results/tutorial/` (ignored by git). To repeat a step, choose another directory or delete
 the old one yourself: `dzmeth` does not overwrite results.
+
+## Using the Apptainer image
+
+With the [image](../README.md#apptainer-image) no installation is needed. The tutorial data are in the
+image under `/opt/dzmeth/examples/tutorial/`; results are written to the current directory, which Apptainer mounts.
+Replace the `dzmeth run` command of Part 2 by
+
+```text
+IMG=dzlab-tools_v0.1.0_linux-x86_64.sif
+apptainer exec $IMG dzmeth run \
+    --reads /opt/dzmeth/examples/tutorial/reads.fastq.gz --reference /opt/dzmeth/examples/tutorial/reference.fa \
+    --annotation /opt/dzmeth/examples/tutorial/genes.gff --out-dir results/tutorial --threads 4
+apptainer exec $IMG cat /opt/dzmeth/scripts/plot_metagene.R > plot_metagene.R   # needs R on the host
+Rscript plot_metagene.R --out results/tutorial/CG_metagene.png --tss "tutorial=results/tutorial/ends/CG_5.average.tsv" \
+    --tts "tutorial=results/tutorial/ends/CG_3.average.tsv"
+```
+
+For your own files, bind their directory with `--bind /data:/data` if it is not below the current directory or home.
 
 ## Part 1. The data
 
@@ -174,7 +192,152 @@ With the default flag 6 the 5' profile contains 15 genes and with flag 2 it cont
 Which flag is appropriate depends on the question. Whichever is chosen should be reported
 with the results.
 
-## Part 6. Cleaning up old `bs-seq.pl` output with dzlab-tidy
+## Part 6. The components separately
+
+`dzmeth run` combines the steps below. Each step is also a command of its own, which is useful for
+your own data: to change a parameter without realigning, or to start from methylation data produced elsewhere.
+The examples reuse the tutorial files and write below `results/`.
+
+### FASTQ to methylation calls
+
+`dzmeth call` aligns the reads and counts methylated (C) and unmethylated (T) reads at every
+cytosine. Several FASTQ files (plain or `.gz`) may be given after `--reads`.
+
+```bash
+dzmeth call \
+    --reads     examples/tutorial/reads.fastq.gz \
+    --reference examples/tutorial/reference.fa \
+    --out-dir   results/calls \
+    --threads   4
+zcat results/calls/sites.tsv.gz | head -4
+cat results/calls/call_summary.tsv | head -8
+```
+
+`results/calls/sites.tsv.gz` is the starting point of the analyses below. The first run
+also builds the bowtie index in `results/calls/index/` (about 2.4 min for the 120-Mb *Arabidopsis* genome).
+
+### Window-based methylation analysis
+
+```bash
+dzmeth windows results/calls/sites.tsv.gz --width 200 --out results/windows_w200.tsv.gz
+zcat results/windows_w200.tsv.gz | head -4
+```
+
+Use `--step` for overlapping (sliding) windows, e.g. `--width 200 --step 50`.
+Methylation of a window is `c / (c + t)`; compute it from the table, for example:
+
+```bash
+zcat results/windows_w200.tsv.gz | awk -F'\t' 'NR>1 && $4=="CG" && $7+$6>0 {printf "%s\t%d\t%d\t%.3f\n",$1,$2,$3,$6/($6+$7)}' | head -3
+```
+
+(`dzmeth run` writes the same table for 50-bp windows; change it with `--window`.)
+
+### Gene-level methylation analysis
+
+```bash
+dzmeth loci results/calls/sites.tsv.gz \
+    --annotation examples/tutorial/genes.gff --context CG \
+    --out results/genes_CG.tsv
+head -4 results/genes_CG.tsv
+```
+
+For all three contexts at once, use `dzmeth run --annotation GENES.gff` (files
+`loci/loci_CG.tsv`, `loci_CHG.tsv`, `loci_CHH.tsv`). If your annotation also has exons,
+mRNAs, etc., either select a feature type with `--feature gene` (only for `dzmeth loci`) or
+create a genes-only file first, which is required for `dzmeth run` and `dzmeth ends`:
+
+```bash
+awk -F'\t' '/^#/ || $3=="gene"' examples/tutorial/annotation.gff > results/genes_only.gff
+```
+
+### TSS and TTS metagene profiles
+
+`dzmeth ends` calculates the profile at the 5' end (`--end 5`, the TSS) or the 3' end
+(`--end 3`, the TTS) of the genes. `--average` also writes the per-bin average used for plotting.
+The definitions are in the [technical reference](technical.md#gene-end-profiles).
+
+```bash
+mkdir -p results/metagene
+for ctx in CG CHG CHH; do
+  for end in 5 3; do
+    dzmeth ends results/calls/sites.tsv.gz \
+        --annotation examples/tutorial/genes.gff --context $ctx --end $end \
+        --out     results/metagene/${ctx}_${end}.ends.tsv \
+        --average results/metagene/${ctx}_${end}.average.tsv
+  done
+done
+```
+
+The plotting script (base R only; see `Rscript scripts/plot_metagene.R --help`) overlays several
+samples or contexts when `--tss` / `--tts` are repeated:
+
+```bash
+Rscript scripts/plot_metagene.R --out results/metagene/contexts_TSS_TTS.png \
+    --title "Methylation around genes" --ylab "Mean methylation" \
+    --tss "CG=results/metagene/CG_5.average.tsv"  --tts "CG=results/metagene/CG_3.average.tsv" \
+    --tss "CHG=results/metagene/CHG_5.average.tsv" --tts "CHG=results/metagene/CHG_3.average.tsv" \
+    --tss "CHH=results/metagene/CHH_5.average.tsv" --tts "CHH=results/metagene/CHH_3.average.tsv"
+```
+
+Useful options: `--distance 3000` (default 5000) and `--bin-width 50` (default 100) change the
+extent and resolution; `--stop-flag` and `--stop-distance` control how neighbouring genes limit a gene's region;
+`--genes LIST.txt` reports (and averages) only the listed gene identifiers (one per line) while the other genes
+still act as neighbours. Give `--context`; without it the cytosines of all three contexts are pooled.
+
+### Analysis starting from existing methylation data
+
+`windows`, `loci` and `ends` do not need FASTQ files or bowtie. They accept
+
+* a **sites table** (tab-separated, header `chrom pos strand context c t`; 1-based
+  positions; `context` is `CG`, `CHG` or `CHH`; `c` and `t` are the numbers of methylated and
+  unmethylated reads; sorted by position within each chromosome), plain or gzipped, or
+* (`loci` and `ends` only) a **legacy single-cytosine GFF** such as `bs-seq.pl` writes
+  (`*.single-c-CG.gff.merged`), one context per file (give `--context` if its third column is not
+  `CG`, `CHG` or `CHH`). The attribute column must contain `c=<n>; ... t=<n>`.
+
+Tables with these columns from other pipelines can be used. For example, a Bismark `CX_report`
+(`chrom pos strand count_methylated count_unmethylated context trinucleotide`; check the column
+order of your Bismark version) is converted with
+
+```text
+{ printf 'chrom\tpos\tstrand\tcontext\tc\tt\n'
+  zcat sample.CX_report.txt.gz | awk -F'\t' -v OFS='\t' '$4+$5>0 {print $1,$2,$3,$6,$4,$5}' | sort -t$'\t' -k1,1 -k2,2n
+} | gzip > sites.tsv.gz
+```
+
+and then used exactly like `results/calls/sites.tsv.gz` above:
+
+```bash
+dzmeth windows results/calls/sites.tsv.gz --width 500 --out results/existing_windows.tsv.gz
+dzmeth loci    results/calls/sites.tsv.gz --annotation examples/tutorial/genes.gff --out results/existing_loci.tsv
+dzmeth ends    results/calls/sites.tsv.gz --annotation examples/tutorial/genes.gff --context CG --end 5 \
+    --out results/existing_CG_5.ends.tsv --average results/existing_CG_5.average.tsv
+```
+
+Chromosome names in the data and the annotation must agree (case does not matter);
+`dzmeth` prints a warning when they do not.
+
+### Legacy GFF export
+
+To feed older DZLab scripts or genome browsers, write the files `bs-seq.pl` produces
+(GFF3-like lines, score = `c/(c+t)`, attributes `c=..; n=..; t=..`):
+
+```bash
+dzmeth export-gff results/calls/sites.tsv.gz --out-dir results/legacy_single_c --base-name sample
+dzmeth windows results/calls/sites.tsv.gz --width 50 --out results/windows_w50.tsv.gz \
+    --legacy-gff-dir results/legacy_windows --base-name sample
+dzmeth loci results/calls/sites.tsv.gz --annotation examples/tutorial/genes.gff --context CG \
+    --legacy-gff --out results/legacy_genes_CG.gff
+ls results/legacy_single_c results/legacy_windows
+head -2 results/legacy_single_c/sample-chr1.single-c-CG.gff.merged
+```
+
+`dzmeth run --legacy-gff` writes them under `legacy_gff/` in the run directory
+(this takes a lot of disk space on a real genome, about 2.5 GB for 40 million reads).
+The separate `--legacy` flag reproduces the old tools' historical errors and is only for
+regression comparisons; see the [technical reference](technical.md).
+
+## Part 7. Cleaning up old `bs-seq.pl` output with dzlab-tidy
 
 `dzmeth` leaves no intermediate files, so nothing needs cleaning after the steps above. `dzlab-tidy` is for directories
 produced by the original Perl pipeline `bs-seq.pl`, which can occupy tens of GB. To try it you need such a directory.
@@ -222,7 +385,7 @@ cat results/perl/out/TIDY_LOG.tsv | head -3
 (Without `--yes` it asks for confirmation.) The final results remain, and `TIDY_LOG.tsv` lists every deleted file.
 Your FASTQ, the reference and anything it does not recognise are never touched.
 
-## Part 7. Reusing the index, and what protects your results
+## Part 8. Reusing the index, and what protects your results
 
 ```bash
 dzmeth index examples/tutorial/reference.fa --out-dir results/tutorial_index
@@ -231,7 +394,7 @@ dzmeth run --reads examples/tutorial/reads.fastq.gz --reference examples/tutoria
 ```
 
 The second command does not build an index. Now the safety rules (see the
-[README](../README.md#output-directory-and-temporary-file-safety)): repeating a command stops with an
+[technical reference](technical.md#output-and-temporary-file-safety)): repeating a command stops with an
 explanation and changes nothing.
 
 ```bash
@@ -255,7 +418,7 @@ cat results/scratch/notes.txt
 ## Where to go next
 
 * Replace the tutorial files with your reads, reference and annotation and use the options in the
-  [README](../README.md#default-parameters). Reads of another length need `--read-size`, `--left-splice` and `--right-splice`.
+  [technical reference](technical.md#default-parameters). Reads of another length need `--read-size`, `--left-splice` and `--right-splice`.
 * Check `call_summary.tsv` for every sample: the fraction of unique reads, and the conversion rate (methylation of
   an unmethylated spike-in, such as chloroplast or lambda, should be close to 0).
 * Technical details, benchmarks and the differences from the original Perl tools are in
