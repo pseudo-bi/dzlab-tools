@@ -4,7 +4,7 @@
 * the documented metagene geometry (bins, strands, stop flags);
 * output-directory and temporary-directory safety;
 * the plotting script.
-Tests that align reads need bowtie 1 (on PATH, via DZMETH_BOWTIE, or in the legacy image).
+Tests that align reads need bowtie 1 (on PATH, via DZMETH_BOWTIE, or in the legacy image); without it they fail.
 """
 import gzip
 import hashlib
@@ -21,8 +21,6 @@ from dzmeth_helpers import dzmeth, ensure_bscall, read_sites_tsv
 
 TUTORIAL = REPO / "examples" / "tutorial"
 
-HAVE_BOWTIE = bool(os.environ.get("DZMETH_BOWTIE") or shutil.which("bowtie") or have_apptainer())
-needs_bowtie = pytest.mark.skipif(not HAVE_BOWTIE, reason="bowtie 1 is not available")
 
 
 def sha(path):
@@ -39,8 +37,6 @@ def run_tutorial(out, *extra, annotation=True):
 
 @pytest.fixture(scope="module")
 def tutorial_run(tmp_path_factory):
-    if not HAVE_BOWTIE:
-        pytest.skip("bowtie 1 is not available")
     out = tmp_path_factory.mktemp("tutorial") / "out"
     res = run_tutorial(out)
     assert res.returncode == 0, res.stderr
@@ -68,7 +64,6 @@ def test_tutorial_data_are_small_and_self_contained():
     assert all(h.endswith("/1") for h in lines[0::4])      # the Perl tools need /1; dzmeth does not
 
 
-@needs_bowtie
 def test_tutorial_documented_counts(tutorial_run):
     summary = dict(l.split("\t") for l in (tutorial_run / "call_summary.tsv").read_text().splitlines()[1:])
     assert summary["reads"] == "26000"
@@ -81,7 +76,6 @@ def test_tutorial_documented_counts(tutorial_run):
     assert row == ["chr1", "gene01", "1800", "2873", "CG", "126", "695", "544"]
 
 
-@needs_bowtie
 def test_tutorial_metagene_recovers_the_simulated_profile(tutorial_run):
     rows = [l.split("\t") for l in (tutorial_run / "ends" / "CG_5.average.tsv").read_text().splitlines()[1:]]
     mean = {int(r[0]): float(r[1]) for r in rows if r[1] != "NA" and int(r[5]) >= 5}
@@ -90,7 +84,6 @@ def test_tutorial_metagene_recovers_the_simulated_profile(tutorial_run):
     assert all(0.2 < mean[b] < 0.5 for b in range(-3000, -1300, 100))  # background upstream
 
 
-@needs_bowtie
 def test_stop_flag_changes_the_documented_gene_counts(tutorial_run, tmp_path):
     n = {}
     for flag in (6, 2):
@@ -101,7 +94,6 @@ def test_stop_flag_changes_the_documented_gene_counts(tutorial_run, tmp_path):
     assert n == {6: 15, 2: 17}
 
 
-@needs_bowtie
 @pytest.mark.parametrize("length,left,right", [(50, "1 30", "31 50"), (100, "1 60", "61 100")])
 def test_other_read_lengths(tmp_path, length, left, right):
     data = tmp_path / "data"
@@ -187,7 +179,6 @@ def test_missing_bins_are_na_and_means_are_not_coverage_weighted(tmp_path):
 # safety
 # ---------------------------------------------------------------------------
 
-@needs_bowtie
 def test_existing_results_are_never_overwritten_silently(tutorial_run, tmp_path):
     out = tmp_path / "out"
     assert run_tutorial(out).returncode == 0
@@ -213,7 +204,6 @@ def test_single_file_commands_refuse_to_overwrite(tmp_path):
     assert target.read_text().startswith("chrom\tstart")
 
 
-@needs_bowtie
 def test_temp_dir_with_other_files_is_not_deleted(tmp_path):
     scratch = tmp_path / "scratch"
     (scratch / "sub").mkdir(parents=True)
@@ -226,7 +216,6 @@ def test_temp_dir_with_other_files_is_not_deleted(tmp_path):
     assert (scratch / "sub" / "data.txt").read_text() == "keep me too"
 
 
-@needs_bowtie
 def test_existing_tmp_directory_in_output_is_not_deleted(tmp_path):
     out = tmp_path / "out"
     (out / "tmp").mkdir(parents=True)
@@ -236,7 +225,6 @@ def test_existing_tmp_directory_in_output_is_not_deleted(tmp_path):
     assert not any(p.name.startswith("dzmeth-tmp-") for p in out.iterdir())
 
 
-@needs_bowtie
 def test_temp_files_are_removed_after_a_failed_run_and_kept_on_request(tmp_path):
     bad = tmp_path / "bad.fastq"
     bad.write_text("@r1\nACGTACGTAC\n+\nIIIIIIIIII\n")
@@ -249,7 +237,6 @@ def test_temp_files_are_removed_after_a_failed_run_and_kept_on_request(tmp_path)
     assert res.returncode == 0 and list((tmp_path / "out2").glob("dzmeth-tmp-*"))
 
 
-@needs_bowtie
 def test_index_from_another_reference_is_refused(tmp_path):
     idx = tmp_path / "idx"
     dzmeth("index", TUTORIAL / "reference.fa", "--out-dir", idx)
